@@ -1,0 +1,33 @@
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { HelmetProvider } from 'react-helmet-async'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'framer-motion'
+import App from './App'
+import { AuthProvider } from './context/AuthContext'
+import { ToastProvider } from './lib/toast'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/components.css'
+import './styles/dashboard.css'
+
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <HelmetProvider>
+      <QueryClientProvider client={qc}>
+        <MotionConfig reducedMotion="user">
+          <BrowserRouter>
+            <AuthProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </AuthProvider>
+          </BrowserRouter>
+        </MotionConfig>
+      </QueryClientProvider>
+    </HelmetProvider>
+  </React.StrictMode>,
+)

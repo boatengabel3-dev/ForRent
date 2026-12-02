@@ -1,0 +1,14 @@
+:root {
+  --forest: #123C32; --forest-2: #1B5244; --gold: #D4A84F; --gold-2: #B98E36; --ivory: #F8F5ED;
+  --terracotta: #B76546; --earth: #76513B; --olive: #89927A;
+  --white: #FFFFFF; --cream: #F4F0E7; --charcoal: #252A27; --grey: #858A84; --line: #E4DED0;
+  --flag-red: #B3392F; --ok: #1F7A4D; --warn: #B7791F; --danger: #B3392F;
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 18px;
+  --shadow-1: 0 1px 2px rgba(18,60,50,.06), 0 2px 6px rgba(18,60,50,.05);
+  --shadow-2: 0 2px 4px rgba(18,60,50,.04), 0 8px 16px rgba(18,60,50,.07), 0 20px 36px rgba(18,60,50,.06);
+  --shadow-3: 0 4px 8px rgba(18,60,50,.05), 0 16px 32px rgba(18,60,50,.10), 0 40px 72px rgba(18,60,50,.12);
+  --glass-bg: rgba(248,245,237,.72); --glass-border: rgba(255,255,255,.6);
+  --nav-h: 70px;
+}

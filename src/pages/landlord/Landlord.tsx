@@ -1,0 +1,94 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Building2, Eye, MessageSquare, Plus, ShieldCheck } from 'lucide-react'
+import { isConfigured, supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
+import { Badge, Empty, Kpi, TableSkeleton } from '../../components/Common'
+import { BarChart } from '../../components/Charts'
+import { fmtDate, fmtDateTime, ghs } from '../../lib/format'
+import { LISTING_STATUS_LABEL, statusTone, typeLabel, LANDLORD_FEE_FALLBACK } from '../../lib/constants'
+import { startCheckout } from '../../lib/payments'
+import { useToast } from '../../lib/toast'
+import { errMsg, useSettings } from '../../lib/hooks'
+
+export default function Landlord({ page }: { page: string }) {
+  if (page === 'properties') return <MyProperties />
+  if (page === 'analytics') return <Analytics />
+  if (page === 'inquiries') return <Inquiries />
+  return <Dashboard />
+}
+
+const useMine = () => { const { profile } = useAuth(); return useQuery({ queryKey: ['my-properties', profile?.id], enabled: isConfigured && Boolean(profile?.id), queryFn: async () => (await supabase.from('properties').select('id,title,property_type,city,monthly_rent,listing_status,listing_paid,review_note,expires_at,created_at,is_seed').eq('landlord_id', profile!.id).order('created_at', { ascending: false })).data ?? [] }) }
+
+function Dashboard() {
+  const { profile } = useAuth(); const mine = useMine()
+  const lp = useQuery({ queryKey: ['role-profile', profile?.id], enabled: isConfigured && Boolean(profile?.id), queryFn: async () => ((await supabase.from('landlord_profiles').select('*').maybeSingle()).data ?? null) as any })
+  const inq = useQuery({ queryKey: ['landlord-inq-count'], enabled: isConfigured && Boolean(profile?.id), queryFn: async () => (await supabase.from('property_inquiries').select('id', { count: 'exact', head: true }).eq('status', 'new')).count ?? 0 })
+  const L = mine.data ?? []
+  const todo = [!profile?.avatar_url && 'Add a profile photo', !profile?.phone && 'Add your phone number', lp.data?.verification_status === 'unverified' && 'Upload an ID to earn the Verified badge (optional)'].filter(Boolean) as string[]
+  return (<>
+    <div className="row between"><div><h2 style={{ margin: 0 }}>Hello, {profile?.full_name?.split(' ')[0]}</h2><p className="muted">Manage your listings and enquiries.</p></div><Link className="btn btn-gold" to="/landlord/properties/new"><Plus size={16} />Add property</Link></div>
+    <div className="kpis"><Kpi label="Properties" value={L.length} icon={<Building2 size={14} />} /><Kpi label="Published" value={L.filter((p: any) => p.listing_status === 'published').length} icon={<Eye size={14} />} />
+      <Kpi label="Pending approval" value={L.filter((p: any) => p.listing_status === 'pending_approval').length} /><Kpi label="New enquiries" value={inq.data ?? '–'} icon={<MessageSquare size={14} />} />
+      <Kpi label="Verification" value={<span style={{ fontSize: '1.1rem' }}><Badge tone={statusTone(lp.data?.verification_status ?? '')}><ShieldCheck size={12} />{lp.data?.verification_status ?? '–'}</Badge></span>} /></div>
+    {todo.length > 0 && <div className="card flat"><h3>Complete your profile</h3><ul>{todo.map((t) => <li key={t}>{t}</li>)}</ul><Link to="/landlord/settings">Open profile settings</Link></div>}
+  </>)
+}
+
+function MyProperties() {
+  const q = useMine(); const qc = useQueryClient(); const toast = useToast(); const s = useSettings(); const fee = Number(s.data?.landlord_fee_pesewas ?? LANDLORD_FEE_FALLBACK)
+  const act = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => { const { error } = await supabase.from('properties').update({ listing_status: status }).eq('id', id); if (error) throw error },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['my-properties'] }), onError: (e) => toast(errMsg(e), 'bad'),
+  })
+  const del = async (id: string) => { if (!confirm('Delete this draft?')) return; const { error } = await supabase.from('properties').delete().eq('id', id); error ? toast(errMsg(error), 'bad') : qc.invalidateQueries({ queryKey: ['my-properties'] }) }
+  const pay = async (id: string) => { try { await startCheckout('property_listing', id) } catch (e) { toast(errMsg(e), 'bad') } }
+  if (q.isLoading) return <TableSkeleton rows={4} cols={5} />
+  if (!q.data?.length) return <Empty title="You have not added a property yet"><Link className="btn btn-gold" to="/landlord/properties/new">Add your first property</Link></Empty>
+  return (
+    <div className="table-wrap"><table className="tbl"><thead><tr><th>Property</th><th>Rent</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead><tbody>
+      {q.data.map((p: any) => {
+        const unpaid = ['draft', 'awaiting_payment', 'expired'].includes(p.listing_status) && !p.listing_paid
+        return (<tr key={p.id}><td><b>{p.title}</b><div className="small muted">{typeLabel(p.property_type)} · {p.city}{p.is_seed && ' · sample'}</div>{p.review_note && <div className="small" style={{ color: 'var(--danger)' }}>Admin note: {p.review_note}</div>}</td>
+          <td>{ghs(p.monthly_rent)}</td><td><Badge tone={statusTone(p.listing_status)}>{LISTING_STATUS_LABEL[p.listing_status]}</Badge></td><td>{fmtDate(p.expires_at)}</td>
+          <td><div className="row">
+            {unpaid && <button className="btn btn-gold btn-sm" onClick={() => pay(p.id)}>Pay {ghs(fee)}</button>}
+            {['draft', 'awaiting_payment', 'rejected', 'changes_requested', 'published', 'rented'].includes(p.listing_status) && <Link className="btn btn-ghost btn-sm" to={`/landlord/properties/${p.id}/edit`}>Edit</Link>}
+            {['rejected', 'changes_requested'].includes(p.listing_status) && p.listing_paid && <button className="btn btn-primary btn-sm" onClick={() => act.mutate({ id: p.id, status: 'pending_approval' })}>Resubmit</button>}
+            {p.listing_status === 'published' && <button className="btn btn-ghost btn-sm" onClick={() => act.mutate({ id: p.id, status: 'rented' })}>Mark rented</button>}
+            {p.listing_status === 'rented' && <button className="btn btn-ghost btn-sm" onClick={() => act.mutate({ id: p.id, status: 'published' })}>Mark available</button>}
+            {['draft', 'awaiting_payment'].includes(p.listing_status) && <button className="btn btn-ghost btn-sm" onClick={() => del(p.id)}>Delete</button>}
+          </div></td></tr>)
+      })}</tbody></table></div>
+  )
+}
+
+function Analytics() {
+  const q = useQuery({ queryKey: ['landlord-analytics'], queryFn: async () => ((await supabase.rpc('landlord_analytics')).data ?? []) as any[] })
+  if (q.isLoading) return <TableSkeleton rows={4} cols={4} />
+  if (!q.data?.length) return <Empty title="No data yet"><p>Analytics appear once you have listings.</p></Empty>
+  const short = (t: string) => (t.length > 10 ? t.slice(0, 9) + '…' : t)
+  return (<>
+    <div className="grid g3">{[['Views', 'views'], ['Saves', 'saves'], ['Enquiries', 'inquiries']].map(([l, k]) => <div className="chart" key={k}><h3>{l} per property</h3><BarChart data={q.data!.map((r) => ({ label: short(r.title), value: Number(r[k]) }))} /></div>)}</div>
+    <div className="table-wrap"><table className="tbl"><thead><tr><th>Property</th><th>Views</th><th>Saves</th><th>Enquiries</th></tr></thead><tbody>{q.data.map((r) => <tr key={r.property_id}><td>{r.title}</td><td>{r.views}</td><td>{r.saves}</td><td>{r.inquiries}</td></tr>)}</tbody></table></div>
+  </>)
+}
+
+function Inquiries() {
+  const qc = useQueryClient(); const toast = useToast(); const [reply, setReply] = useState<Record<string, string>>({})
+  const q = useQuery({ queryKey: ['landlord-inquiries'], queryFn: async () => (await supabase.from('property_inquiries').select('*, properties(title)').order('created_at', { ascending: false })).data ?? [] })
+  const send = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from('property_inquiries').update({ landlord_reply: reply[id] }).eq('id', id); if (error) throw error },
+    onSuccess: () => { toast('Reply sent.', 'ok'); qc.invalidateQueries({ queryKey: ['landlord-inquiries'] }) }, onError: (e) => toast(errMsg(e), 'bad'),
+  })
+  const close = async (id: string) => { await supabase.from('property_inquiries').update({ status: 'closed' }).eq('id', id); qc.invalidateQueries({ queryKey: ['landlord-inquiries'] }) }
+  if (q.isLoading) return <TableSkeleton rows={4} cols={3} />
+  if (!q.data?.length) return <Empty title="No enquiries yet"><p>When a tenant messages you about a listing it will appear here.</p></Empty>
+  return <div className="stack">{q.data.map((i: any) => (
+    <div className="card flat" key={i.id}><div className="row between"><div><b>{i.tenant_name || 'Tenant'}</b> <span className="muted small">about {i.properties?.title}</span></div><Badge tone={i.status === 'new' ? 'warn' : i.status === 'replied' ? 'ok' : ''}>{i.status}</Badge></div>
+      <p style={{ margin: '.6rem 0' }}>{i.message}</p><div className="row small muted">{i.tenant_phone && <a href={`tel:${i.tenant_phone}`}>{i.tenant_phone}</a>}<span>{fmtDateTime(i.created_at)}</span></div>
+      {i.landlord_reply ? <p className="alert ok" style={{ marginTop: '.6rem' }}>Your reply: {i.landlord_reply}</p> : i.status !== 'closed' && (
+        <div className="row" style={{ marginTop: '.6rem', flexWrap: 'nowrap' }}><input className="input" placeholder="Write a reply…" aria-label="Reply" value={reply[i.id] ?? ''} onChange={(e) => setReply({ ...reply, [i.id]: e.target.value })} /><button className="btn btn-primary btn-sm" disabled={(reply[i.id] ?? '').trim().length < 2} onClick={() => send.mutate(i.id)}>Reply</button><button className="btn btn-ghost btn-sm" onClick={() => close(i.id)}>Close</button></div>)}
+    </div>))}</div>
+}

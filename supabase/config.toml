@@ -1,0 +1,11 @@
+# Only the webhook is callable without a Supabase JWT (Paystack signs it instead).
+[functions.paystack-webhook]
+verify_jwt = false
+[functions.initialize-payment]
+verify_jwt = true
+[functions.verify-payment]
+verify_jwt = true
+[functions.process-subscription]
+verify_jwt = true
+[functions.process-property-payment]
+verify_jwt = true

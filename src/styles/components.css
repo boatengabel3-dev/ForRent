@@ -5,10 +5,8 @@
 .navbar-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: repeating-linear-gradient(90deg, var(--forest) 0 24px, var(--gold) 24px 32px, var(--flag-red) 32px 38px, var(--charcoal) 38px 44px, var(--gold) 44px 52px); }
 .navbar-inner { width: min(1220px, 100% - 2rem); height: 100%; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
 .logo { display: inline-flex; align-items: center; gap: .6rem; font: 700 1.45rem var(--font-display); color: var(--forest); text-decoration: none; white-space: nowrap; flex-shrink: 0; }
-.logo-mark { width: 40px; height: 40px; border-radius: 10px; background: #000; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; box-shadow: var(--shadow-1); }
-.logo-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.logo-wordmark-wrap { display: block; width: 176px; height: 56px; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid rgba(212, 168, 79, .45); box-shadow: var(--shadow-2); }
-.logo-wordmark-img { width: 100%; height: 100%; object-fit: cover; object-position: center; transform: scale(1.08); display: block; }
+.logo-mark { width: 42px; height: 42px; border-radius: 11px; background: radial-gradient(circle at 35% 25%, var(--forest-2), var(--forest)); padding: 3px; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; box-shadow: var(--shadow-1); }
+.logo-mark img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .nav-tabs { display: flex; align-items: stretch; gap: .25rem; height: 100%; }
 .nav-tab { position: relative; display: inline-flex; align-items: center; padding: 0 .95rem; text-decoration: none; font-weight: 600; font-size: .92rem; color: var(--charcoal); white-space: nowrap; flex-shrink: 0; transition: color .15s ease; }
 .nav-tab:hover { color: var(--forest); }
@@ -127,7 +125,7 @@ main.with-nav { padding-top: var(--nav-h); }
 .welcome-overlay { position: relative; z-index: 2; flex: 1; width: min(1180px, 100% - 2.5rem); margin-inline: auto; padding: 1.5rem 0 1.8rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
 .welcome-top { display: flex; align-items: center; justify-content: flex-start; gap: 1rem; }
 .welcome-top .logo { color: #fff; font-size: 1.55rem; }
-.welcome-top .logo-mark { width: 44px; height: 44px; border-radius: 11px; border: 1px solid rgba(212, 168, 79, .45); box-shadow: var(--shadow-1); }
+.welcome-top .logo-mark { width: 48px; height: 48px; border-radius: 12px; border: 0; box-shadow: var(--shadow-2); }
 .welcome-center { max-width: 62ch; padding-block: 2rem; }
 .welcome-kicker { font: 700 .84rem var(--font-ui); color: var(--gold); margin: 0 0 .75rem; letter-spacing: .02em; }
 .welcome-title { font-size: clamp(2.3rem, 5vw, 3.85rem); line-height: 1.06; color: #fff; margin: 0 0 1.1rem; text-wrap: balance; }

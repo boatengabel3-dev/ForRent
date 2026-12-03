@@ -37,7 +37,7 @@ export function AuthArt({ title }: { title: string }) {
       ))}
 
       <div className="auth-art-top">
-        <Logo to="/" variant="full" />
+        <Logo to="/" />
       </div>
 
       <div className="auth-art-body">

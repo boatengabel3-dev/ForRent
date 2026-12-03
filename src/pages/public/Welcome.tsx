@@ -22,7 +22,7 @@ export default function Welcome() {
 
       <div className="welcome-overlay">
         <header className="welcome-top">
-          <Logo to={profile ? '/home' : '/'} variant="full" />
+          <Logo to={profile ? '/home' : '/'} />
         </header>
 
         <motion.main

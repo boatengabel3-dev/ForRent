@@ -4,26 +4,12 @@ import { X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MEDIA } from '../lib/media'
 
-export const Logo = ({
-  to = '/',
-  variant = 'default',
-}: {
-  to?: string
-  variant?: 'default' | 'full'
-}) => (
-  <Link to={to} className={`logo${variant === 'full' ? ' logo-full' : ''}`} aria-label="ForRent home">
-    {variant === 'full' ? (
-      <span className="logo-wordmark-wrap">
-        <img src={MEDIA.logoFull} alt="ForRent – Find. Rent. Live Better." className="logo-wordmark-img" />
-      </span>
-    ) : (
-      <>
-        <span className="logo-mark">
-          <img src={MEDIA.logoIcon} alt="ForRent icon" />
-        </span>
-        ForRent
-      </>
-    )}
+export const Logo = ({ to = '/' }: { to?: string }) => (
+  <Link to={to} className="logo" aria-label="ForRent home">
+    <span className="logo-mark">
+      <img src={MEDIA.logo} alt="ForRent logo" />
+    </span>
+    ForRent
   </Link>
 )
 export const Spinner = () => <div className="spinner" role="status" aria-label="Loading" />

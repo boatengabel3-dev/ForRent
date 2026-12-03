@@ -241,7 +241,7 @@ export function Footer() {
       <Kente thick />
       <div className="container cols">
         <div>
-          <Logo to={profile ? '/home' : '/'} variant="full" />
+          <Logo to={profile ? '/home' : '/'} />
           <p className="small" style={{ marginTop: '.8rem', maxWidth: '32ch' }}>
             Rental homes across Ghana. Tenants pay once to search, landlords pay once per listing.
             Payments are processed by Paystack.

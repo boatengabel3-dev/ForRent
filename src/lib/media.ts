@@ -4,13 +4,11 @@ import tenantApartment from '../assets/images/card_tenant_apartment_179624286492
 import landlordExterior from '../assets/images/card_landlord_exterior_1796242864663.jpg'
 import coastalVilla from '../assets/images/property_coastal_villa_1796242865004.jpg'
 import courtyardHome from '../assets/images/property_courtyard_home_1796242865469.jpg'
+import forRentLogoBlended from '../assets/images/forrent_logo_blended.png'
 import type { PropertyCardData } from './types'
 
 const envOr = (envVal: unknown, fallback: string) =>
   typeof envVal === 'string' && envVal.trim().length > 0 ? envVal.trim() : fallback
-
-const UPLOADED_ICON_LOGO = '/assets/aistudio/WhatsApp_Image_2026-12-03_at_4.22.05_PM_d60acdb3.jpeg'
-const UPLOADED_FULL_LOGO = '/assets/aistudio/WhatsApp_Image_2026-12-03_at_4.22.06_PM_789f4521.jpeg'
 
 export const MEDIA = {
   heroResidence: envOr(import.meta.env.VITE_HERO_IMAGE_URL, heroResidence),
@@ -19,9 +17,7 @@ export const MEDIA = {
   landlordCard: envOr(import.meta.env.VITE_LANDLORD_CARD_IMAGE_URL, landlordExterior),
   coastalVilla,
   courtyardHome,
-  logo: UPLOADED_ICON_LOGO,
-  logoIcon: UPLOADED_ICON_LOGO,
-  logoFull: UPLOADED_FULL_LOGO,
+  logo: forRentLogoBlended,
 }
 
 const CITY_PHOTO_MAP: Record<string, string> = {

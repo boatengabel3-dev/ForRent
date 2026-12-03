@@ -108,7 +108,7 @@ export default function Login() {
           </p>
 
           <div className="divider-or">or</div>
-          <GoogleButton />
+          <GoogleButton redirectTo={loc.state?.from} />
 
           <p className="small center" style={{ marginTop: '1rem' }}>
             New to Fie? <Link to="/signup">Create an account</Link>

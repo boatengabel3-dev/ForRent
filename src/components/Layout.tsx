@@ -32,6 +32,7 @@ import {
 import { useAuth, homeFor } from '../context/AuthContext'
 import { useNotifications } from '../lib/hooks'
 import { Logo, PageSkeleton, Kente } from './Common'
+import { PWAInstallButton } from './PWAInstallButton'
 import type { Role } from '../lib/types'
 
 const PUBLIC_TABS = [
@@ -104,6 +105,7 @@ export function Navbar() {
           )}
 
           <div className="nav-actions">
+            <PWAInstallButton variant="nav" />
             {profile ? (
               <>
                 <Link className="nav-login-link" to={homeFor(profile.role)}>
@@ -222,6 +224,7 @@ export function Navbar() {
                     </Link>
                   </>
                 )}
+                <PWAInstallButton variant="mobile" />
               </div>
             </motion.nav>
           </>
@@ -238,7 +241,7 @@ export function Footer() {
       <Kente thick />
       <div className="container cols">
         <div>
-          <Logo to={profile ? '/home' : '/'} />
+          <Logo to={profile ? '/home' : '/'} variant="full" />
           <p className="small" style={{ marginTop: '.8rem', maxWidth: '32ch' }}>
             Rental homes across Ghana. Tenants pay once to search, landlords pay once per listing.
             Payments are processed by Paystack.
@@ -440,6 +443,8 @@ export function DashboardLayout({ role }: { role: Role }) {
               <span className="topbar-role hide-m">{roleLabel} ·</span>
               <h1>{title}</h1>
             </div>
+
+            <PWAInstallButton variant="topbar" />
 
             <Link
               to={`/${role}/settings`}

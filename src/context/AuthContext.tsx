@@ -26,7 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setLoading(false) })
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) { setProfile(null); setLoading(false) } })
-    return () => sub.subscription.unsubscribe()
+    const onStorage = (e: StorageEvent) => {
+      if (e.key && e.key.includes('auth-token')) {
+        supabase.auth.getSession().then(({ data }) => setSession(data.session))
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      sub.subscription.unsubscribe()
+      window.removeEventListener('storage', onStorage)
+    }
   }, [])
 
   const load = useCallback(async (uid: string) => {

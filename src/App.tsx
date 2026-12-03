@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { PublicLayout, ProtectedRoute, RequireAuth } from './components/Layout'
 import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
+import { OfflineIndicator } from './components/OfflineIndicator'
 
 const L = (f: () => Promise<any>) => lazy(f)
 const Welcome = L(() => import('./pages/public/Welcome'))
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <>
       <MetadataManager />
+      <OfflineIndicator />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           {/* Entry & Account Authentication */}

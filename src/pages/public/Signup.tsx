@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -22,7 +22,6 @@ export function AuthArt({ title }: { title: string }) {
         referrerPolicy="no-referrer"
       />
       <div className="adinkra" style={{ position: 'absolute', inset: 0, zIndex: 1, opacity: 0.45 }} />
-      <Logo to="/home" />
       {[
         { s: 120, t: '18%', r: '12%' },
         { s: 70, t: '34%', r: '26%' },
@@ -36,63 +35,182 @@ export function AuthArt({ title }: { title: string }) {
           transition={{ duration: 7 + i * 2, repeat: Infinity, ease: 'easeInOut' }}
         />
       ))}
-      <h2>{title}</h2>
-      <p style={{ color: 'rgba(255,255,255,.88)', maxWidth: '40ch' }}>
-        A home is more than an address. Find the one that fits your life, or help someone find
-        yours.
-      </p>
-      <div
-        style={{
-          marginTop: '1.5rem',
-          marginLeft: '-3rem',
-          marginRight: '-3rem',
-          marginBottom: '-3rem',
-        }}
-      >
-        <Kente thick />
+
+      <div className="auth-art-top">
+        <Logo to="/" variant="full" />
+      </div>
+
+      <div className="auth-art-body">
+        <h2>{title}</h2>
+        <p className="auth-art-desc">
+          A home is more than an address. Find the one that fits your life, or help someone find
+          yours.
+        </p>
+        <div className="auth-art-kente">
+          <Kente thick />
+        </div>
       </div>
     </aside>
   )
 }
 
-export function GoogleButton({ role }: { role?: 'tenant' | 'landlord' | null }) {
-  const go = async () => {
-    if (!isConfigured) return
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+    <path
+      fill="#EA4335"
+      d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"
+    />
+    <path
+      fill="#4285F4"
+      d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"
+    />
+  </svg>
+)
+
+export function GoogleButton({
+  role,
+  redirectTo,
+}: {
+  role?: 'tenant' | 'landlord' | null
+  redirectTo?: string
+}) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [iframeUrl, setIframeUrl] = useState('')
+  const mounted = useRef(true)
+
+  const inIframe = typeof window !== 'undefined' && window.self !== window.top
+
+  const syncIntent = () => {
     if (role) localStorage.setItem('fie_role', role)
     else localStorage.removeItem('fie_role')
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${location.origin}/auth/callback` },
-    })
+
+    if (redirectTo && redirectTo.startsWith('/')) {
+      localStorage.setItem('fie_redirect', redirectTo)
+    } else {
+      localStorage.removeItem('fie_redirect')
+    }
   }
+
+  const prepareOAuthUrl = async () => {
+    if (!isConfigured) return ''
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+    if (!mounted.current) return ''
+    if (error) {
+      const msg = error.message.toLowerCase()
+      setErr(
+        msg.includes('provider') || msg.includes('enabled')
+          ? 'Google sign-in is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard.'
+          : error.message,
+      )
+      return ''
+    }
+    if (data?.url) {
+      setIframeUrl(data.url)
+      return data.url
+    }
+    return ''
+  }
+
+  useEffect(() => {
+    mounted.current = true
+    if (inIframe && isConfigured) {
+      prepareOAuthUrl()
+    }
+    return () => {
+      mounted.current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inIframe])
+
+  const go = async () => {
+    if (!isConfigured || busy) return
+    setErr('')
+    setBusy(true)
+    try {
+      syncIntent()
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
+      })
+      if (error) {
+        const msg = error.message.toLowerCase()
+        setErr(
+          msg.includes('provider') || msg.includes('enabled')
+            ? 'Google sign-in is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard.'
+            : error.message,
+        )
+        setBusy(false)
+        return
+      }
+      if (!data?.url) {
+        setErr('Could not start Google sign-in. Please check your Supabase URL configuration.')
+        setBusy(false)
+        return
+      }
+      window.location.assign(data.url)
+    } catch (e: any) {
+      setErr(e?.message || 'Unable to start Google sign-in.')
+      setBusy(false)
+    }
+  }
+
   return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-block"
-      onClick={go}
-      disabled={!isConfigured}
-      title={!isConfigured ? 'Connect Supabase to enable Google sign-in' : undefined}
-    >
-      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
-        <path
-          fill="#EA4335"
-          d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"
-        />
-        <path
-          fill="#4285F4"
-          d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"
-        />
-        <path
-          fill="#34A853"
-          d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"
-        />
-      </svg>
-      Continue with Google
-    </button>
+    <div className="stack" style={{ gap: '.6rem' }}>
+      {inIframe && iframeUrl ? (
+        <a
+          href={iframeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-ghost btn-block"
+          onClick={() => {
+            syncIntent()
+            setTimeout(() => {
+              if (mounted.current) prepareOAuthUrl()
+            }, 1500)
+          }}
+        >
+          <GoogleIcon />
+          Continue with Google
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-ghost btn-block"
+          onClick={go}
+          disabled={!isConfigured || busy || (inIframe && !err && !iframeUrl)}
+          title={!isConfigured ? 'Connect Supabase to enable Google sign-in' : undefined}
+        >
+          <GoogleIcon />
+          {busy ? 'Connecting to Google…' : 'Continue with Google'}
+        </button>
+      )}
+
+      {err && (
+        <p className="alert bad" role="alert" style={{ margin: 0 }}>
+          {err}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -278,6 +396,8 @@ export default function Signup() {
                     noValidate
                     style={{ overflow: 'hidden' }}
                   >
+                    <GoogleButton role={role} />
+                    <div className="divider-or">or sign up with email</div>
                     <div className="form-grid">
                       <div className="field">
                         <label htmlFor="s-name">Full name</label>
@@ -437,8 +557,6 @@ export default function Signup() {
                     <button className="btn btn-primary btn-block" disabled={isSubmitting}>
                       {isSubmitting ? 'Creating account…' : `Create ${role} account`}
                     </button>
-                    <div className="divider-or">or</div>
-                    <GoogleButton role={role} />
                   </motion.form>
                 )}
               </AnimatePresence>

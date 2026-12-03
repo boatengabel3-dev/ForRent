@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Compass, Info, LayoutDashboard, LogIn, UserPlus } from 'lucide-react'
 import { Logo, Kente } from '../../components/Common'
+import { PWAInstallButton } from '../../components/PWAInstallButton'
 import { useAuth, homeFor } from '../../context/AuthContext'
 import { MEDIA } from '../../lib/media'
 
@@ -21,18 +22,7 @@ export default function Welcome() {
 
       <div className="welcome-overlay">
         <header className="welcome-top">
-          <Logo to={profile ? '/home' : '/'} />
-          <nav className="welcome-nav" aria-label="Welcome navigation">
-            <Link to="/about">About Fie</Link>
-            {profile ? (
-              <Link to={homeFor(profile.role)}>Dashboard</Link>
-            ) : (
-              <>
-                <Link to="/login">Sign In</Link>
-                <Link to="/signup">Create Account</Link>
-              </>
-            )}
-          </nav>
+          <Logo to={profile ? '/home' : '/'} variant="full" />
         </header>
 
         <motion.main
@@ -80,6 +70,7 @@ export default function Welcome() {
                 </Link>
               </>
             )}
+            <PWAInstallButton variant="welcome" />
           </div>
 
           <p className="welcome-subnote">

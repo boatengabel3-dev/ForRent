@@ -116,7 +116,7 @@ function resolveNotificationUrl(payload: PushPayload): string {
     case 'inquiry':
       return '/landlord/inquiries'
     case 'inquiry_reply':
-      return '/tenant/notifications'
+      return '/notifications'
     case 'property_submitted':
     case 'property_approved':
     case 'property_rejected':
@@ -126,14 +126,14 @@ function resolveNotificationUrl(payload: PushPayload): string {
     case 'listing_expiring':
       return '/landlord/properties'
     case 'verification':
-      return '/landlord/settings'
+      return '/settings'
     case 'saved_property':
       return '/tenant/saved'
     case 'payment_success':
     case 'payment_failed':
     case 'subscription_active':
     case 'subscription_expiring':
-      return '/tenant/subscription'
+      return '/pay'
     case 'property_pending':
     case 'report':
     case 'payment_issue':

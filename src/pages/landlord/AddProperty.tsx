@@ -99,7 +99,19 @@ export default function AddProperty() {
 
   const payNow = handleSubmit(async (v) => {
     setBusy(true)
-    try { const pid = await persist(v); await startCheckout('property_listing', pid) } catch (e) { toast(errMsg(e), 'bad'); setBusy(false) }
+    try {
+      const pid = await persist(v)
+      await startCheckout('property_listing', pid, {
+        onVerified: () => {
+          toast('Listing payment confirmed. Sent for review.', 'ok')
+          nav('/landlord/properties')
+        },
+      })
+    } catch (e) {
+      toast(errMsg(e), 'bad')
+    } finally {
+      setBusy(false)
+    }
   }, () => toast('Some required details are missing. Go back and complete them.', 'bad'))
 
   const saveChanges = handleSubmit(async (v) => {

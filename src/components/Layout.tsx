@@ -7,15 +7,7 @@ import {
   Bell,
   LogOut,
   Home as HomeIcon,
-  Search,
-  Heart,
-  CreditCard,
-  User,
-  LayoutDashboard,
   Building2,
-  Plus,
-  BarChart3,
-  MessageSquare,
   Users,
   ClipboardCheck,
   Flag,
@@ -26,25 +18,54 @@ import {
   Wallet,
   TrendingUp,
   UserCheck,
-  Receipt,
+  User,
   ChevronRight,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { useAuth, homeFor } from '../context/AuthContext'
-import { useNotifications } from '../lib/hooks'
+import { useEntitled, useNotifications } from '../lib/hooks'
+import { isConfigured } from '../lib/supabase'
 import { Logo, PageSkeleton, Kente } from './Common'
 import { PWAInstallButton } from './PWAInstallButton'
 import type { Role } from '../lib/types'
 
-const PUBLIC_TABS = [
-  { to: '/home', label: 'Home', end: true },
-  { to: '/explore', label: 'Explore', end: false },
-  { to: '/how-it-works', label: 'How It Works', end: false },
-  { to: '/about', label: 'About', end: false },
-  { to: '/contact', label: 'Contact', end: false },
-] as const
+interface NavTab {
+  to: string
+  label: string
+  end?: boolean
+}
+
+function getTopTabs(role?: Role | null): NavTab[] {
+  if (role === 'landlord') {
+    return [
+      { to: '/home', label: 'Home', end: true },
+      { to: '/explore', label: 'Explore' },
+      { to: '/landlord/properties', label: 'My Properties', end: true },
+      { to: '/landlord/properties/new', label: 'Add Property' },
+      { to: '/landlord/inquiries', label: 'Inquiries' },
+    ]
+  }
+  if (role === 'admin') {
+    return [
+      { to: '/home', label: 'Home', end: true },
+      { to: '/explore', label: 'Explore' },
+      { to: '/admin', label: 'Admin Console' },
+      { to: '/contact', label: 'Contact' },
+    ]
+  }
+  return [
+    { to: '/home', label: 'Home', end: true },
+    { to: '/explore', label: 'Explore' },
+    { to: '/tenant/saved', label: 'Saved' },
+    { to: '/how-it-works', label: 'How It Works' },
+    { to: '/contact', label: 'Contact' },
+  ]
+}
 
 export function Navbar() {
   const { profile, signOut } = useAuth()
+  const notifs = useNotifications()
+  const unread = (notifs.data ?? []).filter((n: any) => !n.is_read).length
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const loc = useLocation()
@@ -69,7 +90,8 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  const isTabActive = (to: string, end: boolean) =>
+  const tabs = getTopTabs(profile?.role)
+  const isTabActive = (to: string, end?: boolean) =>
     end ? loc.pathname === to : loc.pathname === to || loc.pathname.startsWith(`${to}/`)
 
   return (
@@ -81,7 +103,7 @@ export function Navbar() {
 
           {profile && (
             <nav className="nav-tabs" aria-label="Main navigation">
-              {PUBLIC_TABS.map((tab) => {
+              {tabs.map((tab) => {
                 const active = isTabActive(tab.to, tab.end)
                 return (
                   <NavLink
@@ -108,8 +130,22 @@ export function Navbar() {
             <PWAInstallButton variant="nav" />
             {profile ? (
               <>
-                <Link className="nav-login-link" to={homeFor(profile.role)}>
-                  Dashboard
+                <Link
+                  to="/notifications"
+                  className="nav-icon-btn"
+                  aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ''}`}
+                  title="Notifications"
+                >
+                  <Bell size={18} />
+                  {unread > 0 && <span className="nav-bell-dot">{unread > 9 ? '9+' : unread}</span>}
+                </Link>
+                <Link
+                  to="/settings"
+                  className="nav-icon-btn"
+                  aria-label="Account settings"
+                  title="Profile & payments"
+                >
+                  <User size={18} />
                 </Link>
                 <button
                   type="button"
@@ -165,7 +201,12 @@ export function Navbar() {
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             >
               {(profile
-                ? PUBLIC_TABS
+                ? [
+                    ...tabs,
+                    { to: '/notifications', label: unread > 0 ? `Notifications (${unread})` : 'Notifications' },
+                    { to: '/payments', label: 'Payment History' },
+                    { to: '/settings', label: 'Profile Settings' },
+                  ]
                 : [
                     { to: '/', label: 'Welcome', end: true },
                     { to: '/about', label: 'About ForRent', end: false },
@@ -188,16 +229,19 @@ export function Navbar() {
               <div className="nav-mobile-actions">
                 {profile ? (
                   <>
-                    <Link
-                      className="btn btn-primary btn-sm"
-                      to={homeFor(profile.role)}
-                      onClick={() => setOpen(false)}
-                    >
-                      Dashboard
-                    </Link>
+                    {profile.role !== 'admin' && (
+                      <Link
+                        className="btn btn-gold btn-sm"
+                        to="/pay"
+                        onClick={() => setOpen(false)}
+                      >
+                        Access Pass
+                      </Link>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
+                      style={profile.role === 'admin' ? { gridColumn: '1 / -1' } : undefined}
                       onClick={() => {
                         setOpen(false)
                         signOut()
@@ -243,8 +287,8 @@ export function Footer() {
         <div>
           <Logo to={profile ? '/home' : '/'} />
           <p className="small" style={{ marginTop: '.8rem', maxWidth: '32ch' }}>
-            Rental homes across Ghana. Tenants pay once to search, landlords pay once per listing.
-            Payments are processed by Paystack.
+            Rental homes across Ghana. Simple flat access fees with secure payments handled by
+            Paystack.
           </p>
         </div>
         <div>
@@ -300,152 +344,197 @@ export function PublicLayout() {
   )
 }
 
-export function RequireAuth() {
+function AccountGuardContent() {
   const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
   const loc = useLocation()
-  if (loading) return <PageSkeleton />
-  if (!session) return <Navigate to="/login" state={{ from: `${loc.pathname}${loc.search}` }} replace />
+
+  if (loading) return { state: 'loading' as const }
+  if (!session) {
+    return {
+      state: 'redirect' as const,
+      el: <Navigate to="/login" state={{ from: `${loc.pathname}${loc.search}` }} replace />,
+    }
+  }
   if (!profile && profileMissing) {
-    return (
-      <div className="container section">
-        <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
-          <h2>Finish setting up your profile</h2>
-          <p className="alert bad">
-            Your account signed in ({session.user.email}), but your profile record was not found in
-            Supabase. Ensure the database setup SQL script has been run, then retry.
-          </p>
-          <div className="row">
-            <button type="button" className="btn btn-primary" onClick={refreshProfile}>
-              Retry
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={signOut}>
-              Sign out
-            </button>
+    return {
+      state: 'missing' as const,
+      el: (
+        <div className="container section">
+          <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
+            <h2>Finish setting up your profile</h2>
+            <p className="alert bad">
+              Your account signed in ({session.user.email}), but your profile record was not found in
+              Supabase. Ensure the database setup SQL script has been run, then retry.
+            </p>
+            <div className="row">
+              <button type="button" className="btn btn-primary" onClick={refreshProfile}>
+                Retry
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={signOut}>
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    )
+      ),
+    }
   }
-  if (!profile) return <PageSkeleton />
+  if (!profile) return { state: 'loading' as const }
   if (profile.account_status === 'suspended') {
-    return (
-      <div className="container section">
-        <div className="alert bad">
-          This account has been suspended. Please contact support.
+    return {
+      state: 'suspended' as const,
+      el: (
+        <div className="container section">
+          <div className="alert bad">
+            This account has been suspended. Please contact support.
+          </div>
         </div>
-      </div>
-    )
+      ),
+    }
+  }
+  return { state: 'ok' as const, profile }
+}
+
+/** Requires a signed-in, active account (used for /pay and /payment/callback). */
+export function RequireAuth() {
+  const guard = AccountGuardContent()
+  if (guard.state === 'loading') return <PageSkeleton />
+  if (guard.state !== 'ok') return guard.el
+  return <Outlet />
+}
+
+/** Enforces account sign-in AND active Paystack website access before entering the site. */
+export function RequireAccess() {
+  const guard = AccountGuardContent()
+  const { entitled, loading: subLoading } = useEntitled()
+  const loc = useLocation()
+
+  if (guard.state === 'loading') return <PageSkeleton />
+  if (guard.state !== 'ok') return guard.el
+  if (isConfigured && subLoading) return <PageSkeleton />
+  if (isConfigured && !entitled) {
+    return <Navigate to="/pay" state={{ from: `${loc.pathname}${loc.search}` }} replace />
   }
   return <Outlet />
 }
 
-export function ProtectedRoute({ role }: { role: Role }) {
-  const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
-  const loc = useLocation()
-  if (loading) return <PageSkeleton />
-  if (!session) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
-  if (!profile && profileMissing) {
-    return (
-      <div className="container section">
-        <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
-          <h2>Profile not ready</h2>
-          <p className="alert bad">
-            Signed in as {session.user.email}, but your profile record is missing in Supabase.
-          </p>
-          <div className="row">
-            <button type="button" className="btn btn-primary" onClick={refreshProfile}>
-              Retry
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={signOut}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  if (!profile) return <PageSkeleton />
-  if (profile.account_status === 'suspended') {
-    return (
-      <div className="container section">
-        <div className="alert bad">
-          This account has been suspended. Please contact support.
-        </div>
-      </div>
-    )
-  }
+/** Restricts a route tree inside PublicLayout to a specific user role. */
+export function RequireRole({ role }: { role: Role }) {
+  const { profile, loading } = useAuth()
+  if (loading || !profile) return <PageSkeleton />
   if (profile.role !== role) return <Navigate to={homeFor(profile.role)} replace />
-  return <DashboardLayout role={role} />
+  return <Outlet />
 }
 
-const NAV: Record<Role, { to: string; label: string; icon: any; end?: boolean }[]> = {
-  tenant: [
-    { to: '/tenant', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/tenant/find', label: 'Find a House', icon: Search },
-    { to: '/tenant/saved', label: 'Saved Properties', icon: Heart },
-    { to: '/tenant/subscription', label: 'Payment & Access', icon: CreditCard },
-    { to: '/tenant/payments', label: 'Payment History', icon: Receipt },
-    { to: '/tenant/notifications', label: 'Notifications', icon: Bell },
-    { to: '/tenant/settings', label: 'Profile Settings', icon: User },
-  ],
-  landlord: [
-    { to: '/landlord', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/landlord/properties/new', label: 'Add Property', icon: Plus },
-    { to: '/landlord/properties', label: 'My Properties', icon: Building2, end: true },
-    { to: '/landlord/analytics', label: 'Property Analytics', icon: BarChart3 },
-    { to: '/landlord/inquiries', label: 'Interested Tenants', icon: MessageSquare },
-    { to: '/landlord/payments', label: 'Payment History', icon: Receipt },
-    { to: '/landlord/notifications', label: 'Notifications', icon: Bell },
-    { to: '/landlord/settings', label: 'Profile Settings', icon: User },
-  ],
-  admin: [
-    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/admin/users', label: 'Users', icon: Users },
-    { to: '/admin/tenants', label: 'Tenants', icon: User },
-    { to: '/admin/landlords', label: 'Landlords', icon: UserCheck },
-    { to: '/admin/properties', label: 'Properties', icon: Building2 },
-    { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck },
-    { to: '/admin/payments', label: 'Payments', icon: Wallet },
-    { to: '/admin/revenue', label: 'Revenue Analytics', icon: TrendingUp },
-    { to: '/admin/reports', label: 'Reported Listings', icon: Flag },
-    { to: '/admin/announcements', label: 'Notifications', icon: Megaphone },
-    { to: '/admin/content', label: 'Content', icon: FileText },
-    { to: '/admin/settings', label: 'System Settings', icon: Settings },
-    { to: '/admin/audit', label: 'Audit Logs', icon: ScrollText },
-  ],
+/** Clean, non-dashboard shell with top horizontal sub-navigation for account & landlord tools. */
+export function AccountShell({ section }: { section: 'account' | 'landlord' | 'tenant' }) {
+  const { profile } = useAuth()
+  const loc = useLocation()
+
+  const accountTabs: NavTab[] = [
+    { to: '/settings', label: 'Profile Settings' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/payments', label: 'Payment History' },
+    ...(profile?.role !== 'admin' ? [{ to: '/pay', label: 'Access Pass' }] : []),
+  ]
+
+  const landlordTabs: NavTab[] = [
+    { to: '/landlord/properties', label: 'My Properties', end: true },
+    { to: '/landlord/properties/new', label: 'Add Property' },
+    { to: '/landlord/inquiries', label: 'Interested Tenants' },
+    { to: '/landlord/analytics', label: 'Property Analytics' },
+    { to: '/payments', label: 'Payments' },
+    { to: '/settings', label: 'Profile' },
+  ]
+
+  const tenantTabs: NavTab[] = [
+    { to: '/explore', label: 'Find a House' },
+    { to: '/tenant/saved', label: 'Saved Properties' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/payments', label: 'Payment History' },
+    { to: '/pay', label: 'Access Pass' },
+    { to: '/settings', label: 'Profile Settings' },
+  ]
+
+  const tabs = section === 'landlord' ? landlordTabs : section === 'tenant' ? tenantTabs : accountTabs
+  const heading =
+    section === 'landlord'
+      ? 'Landlord Tools'
+      : section === 'tenant'
+        ? 'Saved Homes'
+        : 'Account & Preferences'
+
+  return (
+    <div className="container section">
+      <div className="subnav-head">
+        <h1>{heading}</h1>
+        <nav className="subnav" aria-label="Section navigation">
+          {tabs.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) =>
+                `subnav-link${isActive || (!t.end && loc.pathname.startsWith(`${t.to}/`)) ? ' active' : ''}`
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      <Outlet />
+    </div>
+  )
 }
 
-const TOP_QUICK_TABS: Record<Role, number> = {
-  tenant: 5,
-  landlord: 5,
-  admin: 6,
+export function ProtectedRoute({ role }: { role: Role }) {
+  const guard = AccountGuardContent()
+  if (guard.state === 'loading') return <PageSkeleton />
+  if (guard.state !== 'ok') return guard.el
+  if (guard.profile.role !== role) return <Navigate to={homeFor(guard.profile.role)} replace />
+  return <AdminLayout />
 }
 
-export function DashboardLayout({ role }: { role: Role }) {
+const ADMIN_NAV = [
+  { to: '/admin', label: 'Overview', icon: SlidersHorizontal, end: true },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/tenants', label: 'Tenants', icon: User },
+  { to: '/admin/landlords', label: 'Landlords', icon: UserCheck },
+  { to: '/admin/properties', label: 'Properties', icon: Building2 },
+  { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck },
+  { to: '/admin/payments', label: 'Payments', icon: Wallet },
+  { to: '/admin/revenue', label: 'Revenue Analytics', icon: TrendingUp },
+  { to: '/admin/reports', label: 'Reported Listings', icon: Flag },
+  { to: '/admin/announcements', label: 'Notifications', icon: Megaphone },
+  { to: '/admin/content', label: 'Content', icon: FileText },
+  { to: '/admin/settings', label: 'System Settings', icon: Settings },
+  { to: '/admin/audit', label: 'Audit Logs', icon: ScrollText },
+]
+
+export function AdminLayout() {
   const { profile, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const notifs = useNotifications()
   const unread = notifs.data?.filter((n: any) => !n.is_read).length ?? 0
   const loc = useLocation()
   const title =
-    NAV[role].find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))
-      ?.label ?? 'Dashboard'
-  const roleLabel =
-    role === 'admin' ? 'Administrator' : role === 'landlord' ? 'Landlord' : 'Tenant'
-  const initials = (profile?.full_name ?? roleLabel)
+    ADMIN_NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))?.label ??
+    'Admin Console'
+  const initials = (profile?.full_name ?? 'Admin')
     .split(/\s+/)
     .slice(0, 2)
     .map((s) => s[0]?.toUpperCase() ?? '')
     .join('')
-  const quickTabs = NAV[role].slice(0, TOP_QUICK_TABS[role])
+  const quickTabs = ADMIN_NAV.slice(0, 6)
 
   return (
     <div className="dash">
       {open && <div className="side-scrim" onClick={() => setOpen(false)} />}
       <aside className={`side${open ? ' open' : ''}`}>
         <Logo to="/home" />
-        <span className="badge gold role-pill">{roleLabel}</span>
-        {NAV[role].map((n) => (
+        <span className="badge gold role-pill">Administrator</span>
+        {ADMIN_NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>
             <n.icon size={18} />
             {n.label}
@@ -481,23 +570,19 @@ export function DashboardLayout({ role }: { role: Role }) {
             </button>
 
             <div className="topbar-title">
-              <span className="topbar-role hide-m">{roleLabel} ·</span>
+              <span className="topbar-role hide-m">Administrator ·</span>
               <h1>{title}</h1>
             </div>
 
             <PWAInstallButton variant="topbar" />
 
-            <Link
-              to={`/${role}/settings`}
-              className="topbar-user hide-m"
-              aria-label="Profile settings"
-            >
-              <span className="topbar-avatar">{initials || 'F'}</span>
-              <span>{profile?.full_name || roleLabel}</span>
+            <Link to="/settings" className="topbar-user hide-m" aria-label="Profile settings">
+              <span className="topbar-avatar">{initials || 'A'}</span>
+              <span>{profile?.full_name || 'Administrator'}</span>
             </Link>
 
             <Link
-              to={`/${role}/notifications`}
+              to="/notifications"
               className="icon-btn bell"
               aria-label={`Notifications, ${unread} unread`}
             >

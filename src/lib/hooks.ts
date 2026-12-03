@@ -4,12 +4,12 @@ import { isConfigured, supabase } from './supabase'
 import { useAuth } from '../context/AuthContext'
 import { dispatchServiceWorkerNotification } from './usePushNotifications'
 
-/** Active paid search access for the signed-in tenant. */
+/** Active paid website access pass for the signed-in user. */
 export function useSubscription() {
   const { profile } = useAuth()
   return useQuery({
     queryKey: ['subscription', profile?.id],
-    enabled: isConfigured && profile?.role === 'tenant',
+    enabled: isConfigured && Boolean(profile?.id) && profile?.role !== 'admin',
     queryFn: async () => {
       const { data } = await supabase.from('tenant_subscriptions').select('*').eq('tenant_id', profile!.id).eq('status', 'active').gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
       return (data ?? null) as { expires_at: string; starts_at: string } | null
@@ -17,7 +17,7 @@ export function useSubscription() {
   })
 }
 
-/** Whether the viewer can use full search: active subscription, or admin. */
+/** Whether the viewer can access the website: active paid access pass, or admin. */
 export function useEntitled() {
   const { profile } = useAuth()
   const sub = useSubscription()

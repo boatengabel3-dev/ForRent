@@ -42,9 +42,29 @@ const EXACT_ROUTES: Record<string, RouteMeta> = {
     description: 'Completing authentication for your ForRent account.',
     noIndex: true,
   },
+  '/pay': {
+    title: 'Unlock Website Access | ForRent',
+    description: 'Pay once via Paystack to unlock full access to ForRent rental listings and landlord contacts.',
+    noIndex: true,
+  },
   '/payment/callback': {
     title: 'Confirming Payment… | ForRent',
     description: 'Verifying your Paystack payment with ForRent.',
+    noIndex: true,
+  },
+  '/notifications': {
+    title: 'Notifications | ForRent',
+    description: 'View rental enquiry alerts, listing reviews, and payment updates on ForRent.',
+    noIndex: true,
+  },
+  '/payments': {
+    title: 'Payment History | ForRent',
+    description: 'Review your Paystack transaction history and access passes on ForRent.',
+    noIndex: true,
+  },
+  '/settings': {
+    title: 'Profile Settings | ForRent',
+    description: 'Update your ForRent contact details, profile photo, and preferences.',
     noIndex: true,
   },
   '/home': {
@@ -94,41 +114,25 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
     },
   ],
   [
-    '/tenant/find',
-    {
-      title: 'Find a House – Tenant Portal | ForRent',
-      description: 'Search and filter verified rental listings with your tenant access.',
-      noIndex: true,
-    },
-  ],
-  [
     '/tenant/saved',
     {
-      title: 'Saved Properties – Tenant Portal | ForRent',
+      title: 'Saved Properties | ForRent',
       description: 'Review the rental homes you have saved on ForRent.',
-      noIndex: true,
-    },
-  ],
-  [
-    '/tenant/subscription',
-    {
-      title: 'Search Access & Payment – Tenant Portal | ForRent',
-      description: 'Manage your 30-day tenant search access on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/tenant',
     {
-      title: 'Tenant Dashboard | ForRent',
-      description: 'Manage your search access, saved listings, and landlord messages.',
+      title: 'Saved Properties | ForRent',
+      description: 'Review the rental homes you have saved and your account tools on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/landlord/properties/new',
     {
-      title: 'Add Property – Landlord Portal | ForRent',
+      title: 'Add Property | ForRent',
       description: 'Submit a new rental listing for review on ForRent.',
       noIndex: true,
     },
@@ -136,7 +140,7 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
   [
     '/landlord/properties',
     {
-      title: 'My Properties – Landlord Portal | ForRent',
+      title: 'My Properties | ForRent',
       description: 'Manage your rental listings, status, and renewals on ForRent.',
       noIndex: true,
     },
@@ -144,7 +148,7 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
   [
     '/landlord',
     {
-      title: 'Landlord Dashboard | ForRent',
+      title: 'Landlord Tools | ForRent',
       description: 'Manage your property listings, enquiries, and analytics on ForRent.',
       noIndex: true,
     },

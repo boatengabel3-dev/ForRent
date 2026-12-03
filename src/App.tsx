@@ -1,6 +1,13 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { PublicLayout, ProtectedRoute, RequireAuth } from './components/Layout'
+import {
+  PublicLayout,
+  ProtectedRoute,
+  RequireAuth,
+  RequireAccess,
+  RequireRole,
+  AccountShell,
+} from './components/Layout'
 import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
@@ -12,6 +19,7 @@ const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
 const Explore = L(() => import('./pages/public/Explore'))
 const PropertyDetails = L(() => import('./pages/public/PropertyDetails'))
+const PayAccess = L(() => import('./pages/public/PayAccess'))
 const Static = L(() => import('./pages/public/StaticPages'))
 const Contact = L(() => import('./pages/public/Contact'))
 const Login = L(() => import('./pages/public/Login'))
@@ -127,9 +135,14 @@ export default function App() {
             <Route path="terms" element={pages('terms')} />
           </Route>
 
-          {/* Main Website (Account Required) */}
+          {/* Payment Gate & Paystack Callback (Sign-in Required, Pre-Access) */}
           <Route element={<RequireAuth />}>
+            <Route path="pay" element={<PayAccess />} />
             <Route path="payment/callback" element={<PaymentCallback />} />
+          </Route>
+
+          {/* Full Website (Account + Paid Access Pass Required) */}
+          <Route element={<RequireAccess />}>
             <Route element={<PublicLayout />}>
               <Route path="home" element={<Home />} />
               <Route path="explore" element={<Explore />} />
@@ -138,29 +151,39 @@ export default function App() {
               <Route path="help" element={pages('help')} />
               <Route path="faq" element={pages('faq')} />
               <Route path="contact" element={<Contact />} />
+
+              <Route element={<AccountShell section="account" />}>
+                <Route path="notifications" element={<Notifications />} />
+                <Route path="payments" element={<PaymentHistory />} />
+                <Route path="settings" element={<ProfileSettings />} />
+              </Route>
+
+              <Route path="tenant" element={<RequireRole role="tenant" />}>
+                <Route index element={<Navigate to="/explore" replace />} />
+                <Route path="find" element={<Navigate to="/explore" replace />} />
+                <Route path="subscription" element={<Navigate to="/pay" replace />} />
+                <Route element={<AccountShell section="tenant" />}>
+                  <Route path="saved" element={<T page="saved" />} />
+                  <Route path="payments" element={<PaymentHistory />} />
+                  <Route path="notifications" element={<Notifications />} />
+                  <Route path="settings" element={<ProfileSettings />} />
+                </Route>
+              </Route>
+
+              <Route path="landlord" element={<RequireRole role="landlord" />}>
+                <Route index element={<Navigate to="/landlord/properties" replace />} />
+                <Route element={<AccountShell section="landlord" />}>
+                  <Route path="properties" element={<Ld page="properties" />} />
+                  <Route path="properties/new" element={<AddProperty />} />
+                  <Route path="properties/:id/edit" element={<AddProperty />} />
+                  <Route path="analytics" element={<Ld page="analytics" />} />
+                  <Route path="inquiries" element={<Ld page="inquiries" />} />
+                  <Route path="payments" element={<PaymentHistory />} />
+                  <Route path="notifications" element={<Notifications />} />
+                  <Route path="settings" element={<ProfileSettings />} />
+                </Route>
+              </Route>
             </Route>
-          </Route>
-
-          <Route path="tenant" element={<ProtectedRoute role="tenant" />}>
-            <Route index element={<T page="dashboard" />} />
-            <Route path="find" element={<Explore embedded />} />
-            <Route path="saved" element={<T page="saved" />} />
-            <Route path="subscription" element={<T page="subscription" />} />
-            <Route path="payments" element={<PaymentHistory />} />
-            <Route path="notifications" element={<Notifications />} />
-            <Route path="settings" element={<ProfileSettings />} />
-          </Route>
-
-          <Route path="landlord" element={<ProtectedRoute role="landlord" />}>
-            <Route index element={<Ld page="dashboard" />} />
-            <Route path="properties" element={<Ld page="properties" />} />
-            <Route path="properties/new" element={<AddProperty />} />
-            <Route path="properties/:id/edit" element={<AddProperty />} />
-            <Route path="analytics" element={<Ld page="analytics" />} />
-            <Route path="inquiries" element={<Ld page="inquiries" />} />
-            <Route path="payments" element={<PaymentHistory />} />
-            <Route path="notifications" element={<Notifications />} />
-            <Route path="settings" element={<ProfileSettings />} />
           </Route>
 
           <Route path="admin" element={<ProtectedRoute role="admin" />}>

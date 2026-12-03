@@ -35,12 +35,11 @@ function resolvePostAuthTarget(savedRedirect: string | null, role?: string | nul
   if (!savedRedirect || !savedRedirect.startsWith('/') || AUTH_ROUTES.has(savedRedirect)) {
     return role ? homeFor(role as any) : '/home'
   }
-  const isDash =
-    savedRedirect.startsWith('/tenant') ||
-    savedRedirect.startsWith('/landlord') ||
-    savedRedirect.startsWith('/admin')
-  if (isDash && role && !savedRedirect.startsWith('/' + role)) {
-    return homeFor(role as any)
+  if (savedRedirect.startsWith('/admin') && role !== 'admin') {
+    return '/home'
+  }
+  if ((savedRedirect.startsWith('/tenant') || savedRedirect.startsWith('/landlord')) && role && !savedRedirect.startsWith('/' + role)) {
+    return '/home'
   }
   return savedRedirect
 }

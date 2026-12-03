@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Compass, Info, LayoutDashboard, LogIn, UserPlus } from 'lucide-react'
+import { Compass, Info, LogIn, UserPlus } from 'lucide-react'
 import { Logo, Kente } from '../../components/Common'
 import { PWAInstallButton } from '../../components/PWAInstallButton'
-import { useAuth, homeFor } from '../../context/AuthContext'
+import { useAuth } from '../../context/AuthContext'
 import { MEDIA } from '../../lib/media'
 
 const WELCOME_VIDEO_SRC = '/assets/aistudio/WhatsApp_Video_2026-12-03_at_5.23.07_PM_6a417777.mp4'
@@ -63,10 +63,6 @@ export default function Welcome() {
                 <Link to="/home" className="btn btn-gold welcome-btn">
                   <Compass size={18} />
                   Open Website
-                </Link>
-                <Link to={homeFor(profile.role)} className="btn welcome-btn welcome-btn-outline">
-                  <LayoutDashboard size={18} />
-                  Dashboard
                 </Link>
                 <Link to="/about" className="btn welcome-btn welcome-btn-outline">
                   <Info size={18} />

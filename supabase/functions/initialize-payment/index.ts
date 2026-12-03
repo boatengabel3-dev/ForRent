@@ -1,12 +1,36 @@
 import { adminClient, HttpError, json, paystack, requireUser, serve } from '../_shared/common.ts'
 
-// Body: { payment_type: 'tenant_subscription' | 'property_listing', property_id?: string }
+const ALLOWED_CHANNELS = new Set(['card', 'mobile_money'])
+
+function resolveCallbackBase(req: Request): string {
+  const configured = (Deno.env.get('APP_URL') ?? '').trim().replace(/\/$/, '')
+  if (configured) return configured
+  const origin = req.headers.get('origin')?.trim()
+  if (origin) {
+    try {
+      const u = new URL(origin)
+      if (u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
+        return u.origin
+      }
+    } catch {
+      // ignore invalid origin header
+    }
+  }
+  return ''
+}
+
+// Body: { payment_type: 'tenant_subscription' | 'property_listing', property_id?: string, channels?: string[] }
 // The amount is NEVER read from the request. It is computed here from platform_settings.
 serve(async (req) => {
   const user = await requireUser(req)
   const body = await req.json().catch(() => ({}))
   const type = body.payment_type as string
   if (!['tenant_subscription', 'property_listing'].includes(type)) throw new HttpError(400, 'Invalid payment type')
+
+  const requestedChannels = Array.isArray(body.channels)
+    ? body.channels.filter((c: unknown): c is string => typeof c === 'string' && ALLOWED_CHANNELS.has(c))
+    : []
+  const channels = requestedChannels.length > 0 ? requestedChannels : ['card', 'mobile_money']
 
   const db = adminClient()
   const { data: profile } = await db.from('profiles').select('id, role, account_status, email').eq('id', user.id).single()
@@ -23,7 +47,7 @@ serve(async (req) => {
   let amount: number
   let propertyId: string | null = null
   if (type === 'tenant_subscription') {
-    if (profile.role !== 'tenant') throw new HttpError(403, 'Only tenants can buy search access')
+    if (!['tenant', 'landlord'].includes(profile.role)) throw new HttpError(403, 'Administrators already have full access')
     amount = setting('tenant_fee_pesewas', 10000)
   } else {
     if (profile.role !== 'landlord') throw new HttpError(403, 'Only landlords can pay listing fees')
@@ -36,21 +60,28 @@ serve(async (req) => {
   }
   if (!Number.isInteger(amount) || amount <= 0) throw new HttpError(500, 'Pricing is misconfigured')
 
-  const reference = `FIE-${type === 'tenant_subscription' ? 'T' : 'L'}-${crypto.randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()}`
+  const reference = `FR-${type === 'tenant_subscription' ? 'T' : 'L'}-${crypto.randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()}`
   const { error: insErr } = await db.from('payments').insert({
     user_id: user.id, property_id: propertyId, payment_type: type, amount, currency: 'GHS', reference, status: 'pending',
   })
   if (insErr) throw new HttpError(500, 'Could not create payment record')
 
-  const appUrl = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
+  const baseUrl = resolveCallbackBase(req)
+  const payload: Record<string, unknown> = {
+    email: profile.email,
+    amount,
+    currency: 'GHS',
+    reference,
+    channels,
+    metadata: { user_id: user.id, payment_type: type, property_id: propertyId },
+  }
+  if (baseUrl) {
+    payload.callback_url = `${baseUrl}/payment/callback`
+  }
+
   const res = await paystack('/transaction/initialize', {
     method: 'POST',
-    body: JSON.stringify({
-      email: profile.email, amount, currency: 'GHS', reference,
-      callback_url: `${appUrl}/payment/callback`,
-      channels: ['card', 'mobile_money'],
-      metadata: { user_id: user.id, payment_type: type, property_id: propertyId },
-    }),
+    body: JSON.stringify(payload),
   })
   const out = await res.json().catch(() => null)
   if (!res.ok || !out?.status) {
@@ -58,5 +89,11 @@ serve(async (req) => {
     await db.from('payment_errors').insert({ reference, stage: 'initialize', message: out?.message ?? `HTTP ${res.status}` })
     throw new HttpError(502, 'Could not start checkout. Please try again.')
   }
-  return json({ authorization_url: out.data.authorization_url, reference, amount, currency: 'GHS' })
+  return json({
+    authorization_url: out.data.authorization_url,
+    access_code: out.data.access_code,
+    reference,
+    amount,
+    currency: 'GHS',
+  })
 })

@@ -21,7 +21,7 @@ const Ctx = createContext<Auth>({
 })
 export const useAuth = () => useContext(Ctx)
 export const homeFor = (role?: Role | null) =>
-  role === 'admin' ? '/admin' : role === 'landlord' ? '/landlord' : role === 'tenant' ? '/tenant' : '/home'
+  role === 'admin' ? '/admin' : '/home'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)

@@ -24,9 +24,12 @@ export default function Login() {
   useEffect(() => {
     if (profile) {
       const from = loc.state?.from as string | undefined
-      const isDash =
-        from?.startsWith('/tenant') || from?.startsWith('/landlord') || from?.startsWith('/admin')
-      const target = from && (!isDash || from.startsWith('/' + profile.role)) ? from : '/home'
+      const target =
+        from && from.startsWith('/') && (!from.startsWith('/admin') || profile.role === 'admin')
+          ? from
+          : profile.role === 'admin'
+            ? '/admin'
+            : '/home'
       nav(target, { replace: true })
     }
   }, [profile, loc.state, nav])

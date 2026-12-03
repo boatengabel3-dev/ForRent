@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, PlusSquare, Share, Smartphone } from 'lucide-react'
+import { Compass, Download, PlusSquare, Share, Smartphone } from 'lucide-react'
 import { usePWAInstall } from '../lib/usePWAInstall'
 import { Modal } from './Common'
 
@@ -52,18 +52,31 @@ export function PWAInstallButton({ variant = 'nav' }: PWAInstallButtonProps) {
       >
         <div className="stack">
           <p className="muted small" style={{ marginBottom: '.25rem' }}>
-            Add ForRent to your Home Screen to launch it full-screen just like a native iOS app.
+            Add ForRent to your Home Screen to launch it full-screen with its splash screen just
+            like an installed app.
           </p>
 
           <ol className="pwa-guide-steps">
             <li>
               <span className="pwa-guide-icon">
+                <Compass size={18} />
+              </span>
+              <div>
+                <strong>1. Open this link in Safari</strong>
+                <p className="small muted">
+                  If you opened ForRent inside WhatsApp, Instagram, or Chrome, copy the link and
+                  open it in <b>Safari</b>.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span className="pwa-guide-icon">
                 <Share size={18} />
               </span>
               <div>
-                <strong>1. Open Safari Share menu</strong>
+                <strong>2. Tap Safari’s Share button</strong>
                 <p className="small muted">
-                  Tap the <b>Share</b> button at the bottom (or top) of Safari.
+                  Tap the <b>Share</b> icon (square with an up arrow) in Safari’s toolbar.
                 </p>
               </div>
             </li>
@@ -72,9 +85,10 @@ export function PWAInstallButton({ variant = 'nav' }: PWAInstallButtonProps) {
                 <PlusSquare size={18} />
               </span>
               <div>
-                <strong>2. Tap “Add to Home Screen”</strong>
+                <strong>3. Tap “Add to Home Screen”</strong>
                 <p className="small muted">
-                  Scroll down the Share sheet, select <b>Add to Home Screen</b>, then tap <b>Add</b>.
+                  Scroll down the Share sheet, select <b>Add to Home Screen</b>, then tap{' '}
+                  <b>Add</b>.
                 </p>
               </div>
             </li>

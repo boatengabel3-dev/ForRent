@@ -111,7 +111,7 @@ export default function Login() {
           <GoogleButton redirectTo={loc.state?.from} />
 
           <p className="small center" style={{ marginTop: '1rem' }}>
-            New to Fie? <Link to="/signup">Create an account</Link>
+            New to ForRent? <Link to="/signup">Create an account</Link>
           </p>
         </div>
       </div>

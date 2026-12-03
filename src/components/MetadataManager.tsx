@@ -7,81 +7,81 @@ interface RouteMeta {
   noIndex?: boolean
 }
 
-const SITE_NAME = 'Fie'
+const SITE_NAME = 'ForRent'
 const DEFAULT_DESC =
-  'Fie – find and list reviewed rental homes across Ghana. Transparent GH₵ pricing and secure Paystack payments.'
+  'ForRent – find and list reviewed rental homes across Ghana. Transparent GH₵ pricing and secure Paystack payments.'
 
 const EXACT_ROUTES: Record<string, RouteMeta> = {
   '/': {
-    title: 'Welcome to Fie – Rental Homes in Ghana',
+    title: 'Welcome to ForRent – Rental Homes in Ghana',
     description:
       'Sign in or create an account to discover reviewed rental homes, apartments, and family compounds across Ghana.',
   },
   '/login': {
-    title: 'Sign In | Fie',
-    description: 'Log in to your Fie tenant, landlord, or administrator account.',
+    title: 'Sign In | ForRent',
+    description: 'Log in to your ForRent tenant, landlord, or administrator account.',
     noIndex: true,
   },
   '/signup': {
-    title: 'Create an Account | Fie',
-    description: 'Create a Fie tenant or landlord account to search or list rental properties in Ghana.',
+    title: 'Create an Account | ForRent',
+    description: 'Create a ForRent tenant or landlord account to search or list rental properties in Ghana.',
     noIndex: true,
   },
   '/forgot-password': {
-    title: 'Forgot Password | Fie',
-    description: 'Reset your Fie account password securely.',
+    title: 'Forgot Password | ForRent',
+    description: 'Reset your ForRent account password securely.',
     noIndex: true,
   },
   '/reset-password': {
-    title: 'Reset Password | Fie',
-    description: 'Choose a new password for your Fie account.',
+    title: 'Reset Password | ForRent',
+    description: 'Choose a new password for your ForRent account.',
     noIndex: true,
   },
   '/auth/callback': {
-    title: 'Signing In… | Fie',
-    description: 'Completing authentication for your Fie account.',
+    title: 'Signing In… | ForRent',
+    description: 'Completing authentication for your ForRent account.',
     noIndex: true,
   },
   '/payment/callback': {
-    title: 'Confirming Payment… | Fie',
-    description: 'Verifying your Paystack payment with Fie.',
+    title: 'Confirming Payment… | ForRent',
+    description: 'Verifying your Paystack payment with ForRent.',
     noIndex: true,
   },
   '/home': {
-    title: 'Home – Fie Rental Marketplace',
+    title: 'Home – ForRent Rental Marketplace',
     description: DEFAULT_DESC,
   },
   '/explore': {
-    title: 'Explore Rental Properties | Fie',
+    title: 'Explore Rental Properties | ForRent',
     description: 'Filter apartments, single rooms, chamber and halls, and houses across all 16 regions of Ghana.',
   },
   '/how-it-works': {
-    title: 'How Fie Works | Fie',
-    description: 'Learn how Fie connects tenants and landlords in Ghana with transparent flat fees.',
+    title: 'How ForRent Works | ForRent',
+    description: 'Learn how ForRent connects tenants and landlords in Ghana with transparent flat fees.',
   },
   '/about': {
-    title: 'About Fie | Ghana Rental Marketplace',
-    description: 'Fie (“home” in Twi) connects people looking for rental homes with trusted property owners across Ghana.',
+    title: 'About ForRent | Ghana Rental Marketplace',
+    description: 'ForRent connects people looking for rental homes with trusted property owners across Ghana.',
   },
   '/help': {
-    title: 'Help Centre | Fie',
-    description: 'Answers about payments, listings, verification, and account support on Fie.',
+    title: 'Help Centre | ForRent',
+    description: 'Answers about payments, listings, verification, and account support on ForRent.',
   },
   '/faq': {
-    title: 'Frequently Asked Questions | Fie',
+    title: 'Frequently Asked Questions | ForRent',
     description: 'Quick answers about fees, Paystack payments, listing reviews, and tenant access.',
   },
   '/privacy': {
-    title: 'Privacy Policy | Fie',
-    description: 'How Fie collects, uses, and protects your account and rental data.',
+    title: 'Privacy Policy | ForRent',
+    description: 'How ForRent collects, uses, and protects your account and rental data.',
   },
   '/terms': {
-    title: 'Terms and Conditions | Fie',
-    description: 'Platform terms, flat fees, and listing guidelines for Fie users in Ghana.',
+    title: 'Terms and Conditions | ForRent',
+    description: 'Platform terms, flat fees, and listing guidelines for ForRent users in Ghana.',
   },
   '/contact': {
-    title: 'Contact Support | Fie',
-    description: 'Reach the Fie team with questions about listings, payments, or your account.',
+    title: 'Contact Support | ForRent',
+    description: 'Reach the ForRent team with questions about listings, payments, or your account.',
   },
 }
 
@@ -89,14 +89,14 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
   [
     '/properties/',
     {
-      title: 'Property Details | Fie',
-      description: 'View photos, monthly rent in GH₵, location, and verified landlord information on Fie.',
+      title: 'Property Details | ForRent',
+      description: 'View photos, monthly rent in GH₵, location, and verified landlord information on ForRent.',
     },
   ],
   [
     '/tenant/find',
     {
-      title: 'Find a House – Tenant Portal | Fie',
+      title: 'Find a House – Tenant Portal | ForRent',
       description: 'Search and filter verified rental listings with your tenant access.',
       noIndex: true,
     },
@@ -104,23 +104,23 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
   [
     '/tenant/saved',
     {
-      title: 'Saved Properties – Tenant Portal | Fie',
-      description: 'Review the rental homes you have saved on Fie.',
+      title: 'Saved Properties – Tenant Portal | ForRent',
+      description: 'Review the rental homes you have saved on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/tenant/subscription',
     {
-      title: 'Search Access & Payment – Tenant Portal | Fie',
-      description: 'Manage your 30-day tenant search access on Fie.',
+      title: 'Search Access & Payment – Tenant Portal | ForRent',
+      description: 'Manage your 30-day tenant search access on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/tenant',
     {
-      title: 'Tenant Dashboard | Fie',
+      title: 'Tenant Dashboard | ForRent',
       description: 'Manage your search access, saved listings, and landlord messages.',
       noIndex: true,
     },
@@ -128,32 +128,32 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
   [
     '/landlord/properties/new',
     {
-      title: 'Add Property – Landlord Portal | Fie',
-      description: 'Submit a new rental listing for review on Fie.',
+      title: 'Add Property – Landlord Portal | ForRent',
+      description: 'Submit a new rental listing for review on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/landlord/properties',
     {
-      title: 'My Properties – Landlord Portal | Fie',
-      description: 'Manage your rental listings, status, and renewals on Fie.',
+      title: 'My Properties – Landlord Portal | ForRent',
+      description: 'Manage your rental listings, status, and renewals on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/landlord',
     {
-      title: 'Landlord Dashboard | Fie',
-      description: 'Manage your property listings, enquiries, and analytics on Fie.',
+      title: 'Landlord Dashboard | ForRent',
+      description: 'Manage your property listings, enquiries, and analytics on ForRent.',
       noIndex: true,
     },
   ],
   [
     '/admin',
     {
-      title: 'Admin Console | Fie',
-      description: 'Platform administration, approvals, and analytics for Fie.',
+      title: 'Admin Console | ForRent',
+      description: 'Platform administration, approvals, and analytics for ForRent.',
       noIndex: true,
     },
   ],

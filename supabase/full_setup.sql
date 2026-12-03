@@ -246,7 +246,7 @@ insert into public.platform_settings(setting_key, setting_value) values
 on conflict (setting_key) do nothing;
 
 insert into public.site_content(content_key, content) values
-  ('about', '{"body": "Fie (“home” in Twi) is a rental marketplace for Ghana. We help people find a place to live and help property owners reach the people looking for one, with transparent flat fees and secure payments."}'),
+  ('about', '{"body": "ForRent is a rental marketplace for Ghana. We help people find a place to live and help property owners reach the people looking for one, with transparent flat fees and secure payments."}'),
   ('faq', '[
     {"q": "How much does it cost to search for a house?", "a": "Tenants pay a flat GH₵100 for 30 days of full search access, including exact locations and landlord contact details. The current fee is always shown before you pay."},
     {"q": "How much does it cost to list a property?", "a": "Landlords pay GH₵200 per property listing. Each new property is paid separately. Listings run for 30 days unless renewed."},

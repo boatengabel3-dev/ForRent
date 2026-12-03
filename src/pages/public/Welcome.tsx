@@ -51,7 +51,7 @@ export default function Welcome() {
           transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
         >
           <p className="welcome-kicker">Ghana Rental Marketplace</p>
-          <h1 className="welcome-title">Welcome to Fie. Find a home that fits your life.</h1>
+          <h1 className="welcome-title">Welcome to ForRent. Find a home that fits your life.</h1>
           <p className="welcome-lead">
             Discover reviewed rental homes, apartments, and family compounds across Ghana with
             transparent GH₵ pricing and direct landlord connections.
@@ -70,7 +70,7 @@ export default function Welcome() {
                 </Link>
                 <Link to="/about" className="btn welcome-btn welcome-btn-outline">
                   <Info size={18} />
-                  About Fie
+                  About ForRent
                 </Link>
               </>
             ) : (
@@ -85,7 +85,7 @@ export default function Welcome() {
                 </Link>
                 <Link to="/about" className="btn welcome-btn welcome-btn-outline">
                   <Info size={18} />
-                  About Fie
+                  About ForRent
                 </Link>
               </>
             )}

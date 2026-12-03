@@ -84,7 +84,7 @@ textarea.input { min-height: 110px; resize: vertical; } .input:focus { outline: 
 .toasts { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .6rem; z-index: 300; }
 .toast { background: var(--charcoal); color: #fff; padding: .8rem 1.1rem; border-radius: var(--r-md); box-shadow: var(--shadow-3); font-weight: 600; font-size: .92rem; max-width: 340px; border-left: 4px solid var(--gold); }
 .toast.bad { border-color: var(--danger); } .toast.ok { border-color: #4CC38A; }
-.overlay { position: fixed; inset: 0; background: rgba(18,40,34,.5); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 1rem; z-index: 200; }
-.modal { width: min(520px, 100%); max-height: 92vh; overflow: auto; border-radius: var(--r-lg); padding: 1.6rem; }
+.overlay { position: fixed; inset: 0; background: rgba(18,40,34,.55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top, 0px)) 1rem max(1rem, env(safe-area-inset-bottom, 0px)); z-index: 500; overflow-y: auto; overscroll-behavior: contain; }
+.modal { width: min(520px, 100%); max-height: min(90dvh, 720px); overflow: auto; border-radius: var(--r-lg); padding: 1.6rem; background: rgba(255, 255, 255, 0.97) !important; box-shadow: var(--shadow-3); }
 
 .hide-d { display: none; } @media (max-width: 900px) { .hide-d { display: block; } .hide-m { display: none !important; } }

@@ -107,7 +107,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: true,
       member_since: '2025-03-14',
       phone: '+233244001122',
-      email: 'kwame.mensah@fie-listings.example',
+      email: 'kwame.mensah@forrent-listings.example',
     },
   },
   {
@@ -150,7 +150,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: true,
       member_since: '2025-05-02',
       phone: '+233208112233',
-      email: 'efua.boateng@fie-listings.example',
+      email: 'efua.boateng@forrent-listings.example',
     },
   },
   {
@@ -193,7 +193,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: true,
       member_since: '2025-04-18',
       phone: '+233543334455',
-      email: 'yaw.osei@fie-listings.example',
+      email: 'yaw.osei@forrent-listings.example',
     },
   },
   {
@@ -236,7 +236,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: true,
       member_since: '2024-11-08',
       phone: '+233245667788',
-      email: 'abena.darko@fie-listings.example',
+      email: 'abena.darko@forrent-listings.example',
     },
   },
   {
@@ -279,7 +279,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: false,
       member_since: '2025-07-22',
       phone: '+233277889900',
-      email: 'kofi.tetteh@fie-listings.example',
+      email: 'kofi.tetteh@forrent-listings.example',
     },
   },
   {
@@ -322,7 +322,7 @@ export const SHOWCASE_PROPERTIES: ShowcaseProperty[] = [
       verified: true,
       member_since: '2025-01-19',
       phone: '+233202445566',
-      email: 'nana.eshun@fie-listings.example',
+      email: 'nana.eshun@forrent-listings.example',
     },
   },
 ]

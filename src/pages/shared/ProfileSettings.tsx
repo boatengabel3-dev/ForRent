@@ -68,7 +68,7 @@ export default function ProfileSettings() {
         <div className="card"><h3>Profile photo</h3><div className="row">{profile.avatar_url ? <img src={profile.avatar_url} alt="Your profile" width={72} height={72} style={{ borderRadius: 18, objectFit: 'cover' }} /> : <div className="logo-mark" style={{ width: 72, height: 72, borderRadius: 18 }}>{profile.full_name?.[0]}</div>}
           <input type="file" accept={IMG_OK.join(',')} onChange={(e) => uploadAvatar(e.target.files?.[0])} aria-label="Upload profile photo" /></div></div>
         {isL && <div className="card"><h3>Identity verification <Badge tone={statusTone(extra.data?.verification_status)}>{extra.data?.verification_status}</Badge></h3>
-          <p className="small muted">Optional. Upload a Ghana Card or other ID. It is stored privately and only Fie administrators can open it. The “Verified landlord” badge is added only after an administrator approves it.</p>
+          <p className="small muted">Optional. Upload a Ghana Card or other ID. It is stored privately and only ForRent administrators can open it. The “Verified landlord” badge is added only after an administrator approves it.</p>
           <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => uploadId(e.target.files?.[0])} aria-label="Upload identification document" disabled={extra.data?.verification_status === 'verified'} /></div>}
       </div>
     </div>

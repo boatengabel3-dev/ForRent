@@ -167,7 +167,7 @@ function PaymentsPage() {
   const exportAll = async () => {
     let b = supabase.from('payments').select('reference,paystack_reference,payment_type,amount,currency,status,refund_status,created_at,verified_at,profiles:user_id(email)').order('created_at', { ascending: false }).limit(5000)
     if (type) b = b.eq('payment_type', type); if (status) b = b.eq('status', status)
-    const { data } = await b; download('fie-payments.csv', csv((data ?? []).map((r: any) => ({ ...r, amount_ghs: r.amount / 100, email: r.profiles?.email, profiles: undefined }))))
+    const { data } = await b; download('forrent-payments.csv', csv((data ?? []).map((r: any) => ({ ...r, amount_ghs: r.amount / 100, email: r.profiles?.email, profiles: undefined }))))
   }
   const total = (q.data?.rows ?? []).filter((r: any) => r.status === 'successful').reduce((n: number, r: any) => n + r.amount, 0)
   return (<>

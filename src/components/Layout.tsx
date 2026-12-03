@@ -168,7 +168,7 @@ export function Navbar() {
                 ? PUBLIC_TABS
                 : [
                     { to: '/', label: 'Welcome', end: true },
-                    { to: '/about', label: 'About Fie', end: false },
+                    { to: '/about', label: 'About ForRent', end: false },
                   ]
               ).map((tab) => (
                 <NavLink
@@ -271,18 +271,18 @@ export function Footer() {
               <Link to="/contact">Contact us</Link>
             </>
           ) : (
-            <Link to="/about">About Fie</Link>
+            <Link to="/about">About ForRent</Link>
           )}
         </div>
         <div>
           <h4>Legal</h4>
           <Link to="/privacy">Privacy policy</Link>
           <Link to="/terms">Terms and conditions</Link>
-          <Link to="/about">About Fie</Link>
+          <Link to="/about">About ForRent</Link>
         </div>
       </div>
       <div className="container footer-bottom">
-        © {new Date().getFullYear()} Fie. Prices in Ghanaian Cedi (GH₵).
+        © {new Date().getFullYear()} ForRent. Prices in Ghanaian Cedi (GH₵).
       </div>
     </footer>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -137,8 +138,21 @@ export function PageSkeleton() {
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); if (open) addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [open, onClose])
-  return (
+  useEffect(() => {
+    if (!open) return
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    addEventListener('keydown', f)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      removeEventListener('keydown', f)
+    }
+  }, [open, onClose])
+
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -148,7 +162,8 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
 

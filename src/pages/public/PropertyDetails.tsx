@@ -41,8 +41,8 @@ export default function PropertyDetails() {
   return (
     <div className="container section">
       <PageMeta
-        title={`${p.title} – ${p.city} | Fie`}
-        description={`${typeLabel(p.property_type)} in ${[p.neighbourhood, p.city, p.region].filter(Boolean).join(', ')} for ${ghs(p.monthly_rent)} / month on Fie.`}
+        title={`${p.title} – ${p.city} | ForRent`}
+        description={`${typeLabel(p.property_type)} in ${[p.neighbourhood, p.city, p.region].filter(Boolean).join(', ')} for ${ghs(p.monthly_rent)} / month on ForRent.`}
       />
       <div className="detail-layout">
         <div className="stack">
@@ -76,7 +76,7 @@ export default function PropertyDetails() {
             <MapEmbed p={p} />
           </div>
           <div className="card flat row"><div className="logo-mark" style={{ width: 48, height: 48, borderRadius: 14, color: '#D4A84F' }}>{p.landlord?.avatar_url ? <img src={p.landlord.avatar_url} alt="" style={{ borderRadius: 14 }} /> : (p.landlord?.name?.[0] ?? 'L')}</div>
-            <div><strong>{p.landlord?.name || 'Landlord'}</strong><div className="small muted">Member since {fmtDate(p.landlord?.member_since)} · {p.landlord?.verified ? 'Identification reviewed by Fie' : 'Not yet verified'}</div></div></div>
+            <div><strong>{p.landlord?.name || 'Landlord'}</strong><div className="small muted">Member since {fmtDate(p.landlord?.member_since)} · {p.landlord?.verified ? 'Identification reviewed by ForRent' : 'Not yet verified'}</div></div></div>
         </div>
 
         <aside className="sticky stack">
@@ -89,7 +89,7 @@ export default function PropertyDetails() {
             </div>
             {isOwner ? <Link className="btn btn-primary btn-block" to={`/landlord/properties/${p.id}/edit`}>Edit your listing</Link>
               : canOpenContact ? <button className="btn btn-gold btn-block" onClick={() => setContactOpen(true)}>Contact landlord</button>
-              : <Link className="btn btn-gold btn-block" to="/contact">Enquire via Fie support</Link>}
+              : <Link className="btn btn-gold btn-block" to="/contact">Enquire via ForRent support</Link>}
             <div className="row" style={{ marginTop: '.8rem' }}>
               {isTenant && <button className="btn btn-ghost btn-sm" onClick={() => toggle.mutate(p.id)}><Heart size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save'}</button>}
               <button className="btn btn-ghost btn-sm" onClick={() => (profile && !showcase ? setReportOpen(true) : toast('Thank you for flagging—our team can be reached on the Contact page.'))}><Flag size={16} />Report listing</button>
@@ -129,7 +129,7 @@ function ContactModal({ open, onClose, p, isShowcase }: { open: boolean; onClose
           <div className="card flat"><b>{contactInfo.name}</b>
             <div className="row" style={{ marginTop: '.5rem' }}>{contactInfo.phone && <><a className="btn btn-primary btn-sm" href={`tel:${contactInfo.phone}`}><Phone size={14} />{contactInfo.phone}</a><a className="btn btn-ghost btn-sm" href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer">WhatsApp</a></>}</div>
             <div className="small muted" style={{ marginTop: '.5rem' }}>{contactInfo.email}</div></div>
-          <div className="field"><label htmlFor="msg">Send a message through Fie</label><textarea id="msg" className="input" value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={1000} /></div>
+          <div className="field"><label htmlFor="msg">Send a message through ForRent</label><textarea id="msg" className="input" value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={1000} /></div>
           <button className="btn btn-gold btn-block" disabled={send.isPending || msg.trim().length < 5} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send message'}</button>
         </div>
       ) : <div className="alert bad">{errMsg(contact.error)}</div>}

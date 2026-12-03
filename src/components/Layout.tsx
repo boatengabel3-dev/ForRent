@@ -301,10 +301,31 @@ export function PublicLayout() {
 }
 
 export function RequireAuth() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
   const loc = useLocation()
   if (loading) return <PageSkeleton />
   if (!session) return <Navigate to="/login" state={{ from: `${loc.pathname}${loc.search}` }} replace />
+  if (!profile && profileMissing) {
+    return (
+      <div className="container section">
+        <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
+          <h2>Finish setting up your profile</h2>
+          <p className="alert bad">
+            Your account signed in ({session.user.email}), but your profile record was not found in
+            Supabase. Ensure the database setup SQL script has been run, then retry.
+          </p>
+          <div className="row">
+            <button type="button" className="btn btn-primary" onClick={refreshProfile}>
+              Retry
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!profile) return <PageSkeleton />
   if (profile.account_status === 'suspended') {
     return (
@@ -319,10 +340,30 @@ export function RequireAuth() {
 }
 
 export function ProtectedRoute({ role }: { role: Role }) {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
   const loc = useLocation()
   if (loading) return <PageSkeleton />
   if (!session) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
+  if (!profile && profileMissing) {
+    return (
+      <div className="container section">
+        <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
+          <h2>Profile not ready</h2>
+          <p className="alert bad">
+            Signed in as {session.user.email}, but your profile record is missing in Supabase.
+          </p>
+          <div className="row">
+            <button type="button" className="btn btn-primary" onClick={refreshProfile}>
+              Retry
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!profile) return <PageSkeleton />
   if (profile.account_status === 'suspended') {
     return (

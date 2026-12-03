@@ -49,6 +49,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
         navigateFallback: '/index.html',
         runtimeCaching: [

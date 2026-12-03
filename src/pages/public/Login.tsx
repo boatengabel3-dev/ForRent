@@ -14,7 +14,7 @@ export default function Login() {
   const nav = useNavigate()
   const loc = useLocation() as any
   const { profile } = useAuth()
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState<string>(() => (loc.state?.oauthError as string) || '')
   const {
     register,
     handleSubmit,

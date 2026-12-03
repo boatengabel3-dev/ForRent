@@ -5,6 +5,7 @@ import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { useAuth } from './context/AuthContext'
+import { initialAuthParams } from './lib/supabase'
 
 const L = (f: () => Promise<any>) => lazy(f)
 const Welcome = L(() => import('./pages/public/Welcome'))
@@ -41,8 +42,10 @@ function OAuthReturnBridge() {
 
   useEffect(() => {
     if (loc.pathname !== '/') return
-    const sp = new URLSearchParams(loc.search)
-    const hp = new URLSearchParams(loc.hash.startsWith('#') ? loc.hash.slice(1) : loc.hash)
+    const search = loc.search || initialAuthParams.search
+    const hash = loc.hash || initialAuthParams.hash
+    const sp = new URLSearchParams(search)
+    const hp = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash)
 
     const isRecovery =
       sp.get('auth') === 'reset' ||
@@ -50,7 +53,9 @@ function OAuthReturnBridge() {
       hp.get('type') === 'recovery'
 
     if (isRecovery) {
-      nav(`/reset-password${loc.search}${loc.hash}`, { replace: true })
+      initialAuthParams.search = ''
+      initialAuthParams.hash = ''
+      nav(`/reset-password${search}${hash}`, { replace: true })
       return
     }
 
@@ -64,7 +69,9 @@ function OAuthReturnBridge() {
       hp.has('error_description')
 
     if (hasAuthParams) {
-      nav(`/auth/callback${loc.search}${loc.hash}`, { replace: true })
+      initialAuthParams.search = ''
+      initialAuthParams.hash = ''
+      nav(`/auth/callback${search}${hash}`, { replace: true })
       return
     }
 

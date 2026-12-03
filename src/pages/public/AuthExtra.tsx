@@ -22,7 +22,7 @@ export default function AuthExtra({ mode }: { mode: string }) {
   const nav = useNavigate()
   const loc = useLocation()
   const [sp] = useSearchParams()
-  const { session, profile, loading, refreshProfile } = useAuth()
+  const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [msg, setMsg] = useState('')
@@ -38,7 +38,17 @@ export default function AuthExtra({ mode }: { mode: string }) {
     localStorage.removeItem('fie_oauth_pending')
     if (!session) {
       const hasCode = sp.has('code') || loc.hash.includes('access_token=')
-      const t = setTimeout(() => nav('/login', { replace: true }), hasCode ? 5000 : 2500)
+      const t = setTimeout(
+        () =>
+          nav('/login', {
+            replace: true,
+            state: {
+              oauthError:
+                'Google sign-in did not complete. Verify that Google OAuth is enabled and your current app URL is added under Supabase Authentication → URL Configuration.',
+            },
+          }),
+        hasCode ? 4500 : 1800,
+      )
       return () => clearTimeout(t)
     }
     if (!profile) return
@@ -112,6 +122,39 @@ export default function AuthExtra({ mode }: { mode: string }) {
               <Link to="/login" className="btn btn-primary btn-block">
                 Back to Sign In
               </Link>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    if (session && profileMissing) {
+      return (
+        <div className="auth">
+          <AuthArt title="Finish setting up your account." />
+          <div className="auth-pane">
+            <div className="auth-card glass stack">
+              <h2>Profile could not be loaded</h2>
+              <p className="alert bad" role="alert">
+                You authenticated with Google ({session.user.email}), but your profile record was
+                not found in Supabase. Run the database setup script (`supabase/full_setup.sql`) in
+                your Supabase SQL Editor, then tap Retry.
+              </p>
+              <div className="row">
+                <button type="button" className="btn btn-primary" onClick={refreshProfile}>
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={async () => {
+                    await signOut()
+                    nav('/login', { replace: true })
+                  }}
+                >
+                  Back to Sign In
+                </button>
+              </div>
             </div>
           </div>
         </div>

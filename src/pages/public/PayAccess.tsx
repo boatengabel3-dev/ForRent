@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   CreditCard,
   ExternalLink,
-  Home as HomeIcon,
   Lock,
   LogOut,
+  Receipt,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -26,12 +28,23 @@ import {
 } from '../../lib/payments'
 import { TENANT_FEE_FALLBACK } from '../../lib/constants'
 import { daysLeft, fmtDate, ghs } from '../../lib/format'
-import { MEDIA } from '../../lib/media'
 import { useToast } from '../../lib/toast'
 import { Kente, Logo, PageSkeleton, Spinner } from '../../components/Common'
 import { PWAInstallButton } from '../../components/PWAInstallButton'
+import { ThemeToggle } from '../../components/ThemeToggle'
+import {
+  ChannelLogos,
+  GyeNyameBackground,
+  PaystackLogoMark,
+} from '../../components/PaymentBrandMarks'
 
 type MethodChoice = 'all' | 'mobile_money' | 'card'
+type CheckoutStage =
+  | 'choose_method'
+  | 'summary'
+  | 'initializing'
+  | 'pending_checkout'
+  | 'verifying'
 
 const METHOD_OPTIONS: {
   id: MethodChoice
@@ -63,29 +76,6 @@ const METHOD_OPTIONS: {
   },
 ]
 
-const PASS_FEATURES = [
-  {
-    num: '01.',
-    title: 'All 16 regions unlocked',
-    desc: 'Browse apartments, single rooms, chamber & halls, and houses across Accra, Kumasi, Takoradi, and beyond.',
-  },
-  {
-    num: '02.',
-    title: 'Exact addresses & map pins',
-    desc: 'Inspect street locations and interactive maps before arranging a physical viewing.',
-  },
-  {
-    num: '03.',
-    title: 'Direct landlord phone & WhatsApp',
-    desc: 'Reach property owners and caretakers directly without middlemen or surprise viewing commissions.',
-  },
-  {
-    num: '04.',
-    title: 'Saved homes & listing access',
-    desc: 'Save favourites, send enquiries, or publish rental properties for review.',
-  },
-] as const
-
 export default function PayAccess() {
   const { profile, signOut } = useAuth()
   const { entitled, loading, subscription } = useEntitled()
@@ -96,10 +86,10 @@ export default function PayAccess() {
   const nav = useNavigate()
 
   const [method, setMethod] = useState<MethodChoice>('all')
-  const [stage, setStage] = useState<'idle' | 'initializing' | 'pending_checkout' | 'verifying'>('idle')
+  const [stage, setStage] = useState<CheckoutStage>('choose_method')
+  const [extending, setExtending] = useState(false)
   const [activeTx, setActiveTx] = useState<InitializedPayment | null>(null)
   const [error, setError] = useState('')
-  const [imgErr, setImgErr] = useState(false)
 
   const pendingPay = useQuery({
     queryKey: ['pending-access-payment', profile?.id],
@@ -128,6 +118,54 @@ export default function PayAccess() {
       ? loc.state.from
       : '/home'
 
+  const baseDate =
+    entitled && subscription?.expires_at ? new Date(subscription.expires_at) : new Date()
+  const projectedExpiry = new Date(baseDate.getTime() + days * 86_400_000).toISOString()
+
+  const inUnlockedView = entitled && !extending
+  const activeStep = inUnlockedView
+    ? 4
+    : stage === 'initializing' || stage === 'pending_checkout' || stage === 'verifying'
+      ? 3
+      : stage === 'summary'
+        ? 3
+        : 2
+
+  const stepperItems = [
+    {
+      step: 1,
+      title: 'Account',
+      sub: profile?.role === 'landlord' ? 'Landlord' : 'Verified',
+    },
+    {
+      step: 2,
+      title: 'Method',
+      sub: activeStep > 2 ? selectedMethod.label : 'Choose',
+    },
+    {
+      step: 3,
+      title: 'Paystack',
+      sub: inUnlockedView
+        ? 'Paid'
+        : stage === 'verifying'
+          ? 'Verifying…'
+          : stage === 'pending_checkout'
+            ? 'Pending'
+            : stage === 'summary'
+              ? 'Summary'
+              : ghs(fee),
+    },
+    {
+      step: 4,
+      title: 'Access',
+      sub: inUnlockedView
+        ? profile?.role === 'admin'
+          ? 'Unlimited'
+          : `${daysLeft(subscription?.expires_at)}d left`
+        : `${days} days`,
+    },
+  ]
+
   const verifyAndUnlock = async (reference: string) => {
     setStage('verifying')
     setError('')
@@ -137,16 +175,18 @@ export default function PayAccess() {
         await qc.invalidateQueries({ queryKey: ['subscription'] })
         await qc.invalidateQueries({ queryKey: ['pending-access-payment'] })
         localStorage.removeItem('forrent_after_pay')
+        setExtending(false)
+        setStage('choose_method')
         toast('Payment confirmed. Welcome to ForRent.', 'ok')
         nav(nextPath, { replace: true })
         return true
       }
       if (res.result === 'pending') {
         setStage('pending_checkout')
-        toast('Waiting for Paystack confirmation. Complete payment or try verifying again shortly.')
+        toast('Waiting for Paystack confirmation. Complete payment or verify again shortly.')
         return false
       }
-      setStage('idle')
+      setStage('summary')
       setError('Payment was not completed. No charges were applied to your access pass.')
       return false
     } catch (e) {
@@ -179,7 +219,7 @@ export default function PayAccess() {
           },
           onCancel: () => {
             setStage('pending_checkout')
-            toast('Checkout closed. You can reopen Paystack or verify if you already paid.')
+            toast('Checkout closed. Reopen Paystack or verify if you already paid.')
           },
           onError: (msg) => {
             setStage('pending_checkout')
@@ -189,7 +229,6 @@ export default function PayAccess() {
         return
       }
 
-      // Fallback when Edge Function does not include access_code (or older deployment)
       const inIframe = typeof window !== 'undefined' && window.self !== window.top
       if (inIframe) {
         window.open(init.authorization_url, '_blank', 'noopener,noreferrer')
@@ -204,7 +243,7 @@ export default function PayAccess() {
           ? 'Your initialize-payment Edge Function needs redeploying to allow landlord accounts to pay here, or sign in with a tenant account.'
           : message,
       )
-      setStage('idle')
+      setStage('summary')
     }
   }
 
@@ -230,27 +269,30 @@ export default function PayAccess() {
         toast('Access verified.', 'ok')
         nav(nextPath, { replace: true })
       } else {
-        setStage('idle')
+        setStage('choose_method')
         toast('No active pass found yet. Complete Paystack checkout to unlock access.', 'bad')
       }
     } catch (e) {
-      setStage('idle')
+      setStage('choose_method')
       setError(errMsg(e))
     }
   }
 
+  const pct = Math.round(((activeStep - 1) / (stepperItems.length - 1)) * 100)
+
   return (
     <div className="pay-shell">
+      <GyeNyameBackground />
+
       <div className="navbar-accent" aria-hidden />
 
       <header className="pay-topbar">
         <div className="container pay-topbar-inner">
           <Logo to="/" />
           <div className="pay-topbar-right">
+            <ThemeToggle />
             <PWAInstallButton variant="nav" />
-            {profile?.email && (
-              <span className="pay-user-email hide-m">{profile.email}</span>
-            )}
+            {profile?.email && <span className="pay-user-email hide-m">{profile.email}</span>}
             <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
               <LogOut size={15} />
               Sign out
@@ -260,233 +302,338 @@ export default function PayAccess() {
       </header>
 
       <main className="container pay-main">
-        <div className="pay-layout">
-          {/* Left Column: Visual context + clear 01-04 breakdown */}
-          <section className="pay-story">
-            <div className="pay-hero-frame">
-              {!imgErr ? (
-                <img
-                  src={MEDIA.heroResidence}
-                  alt="Reviewed rental homes on ForRent across Ghana"
-                  className="pay-hero-img"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgErr(true)}
-                />
-              ) : (
-                <div className="prop-fallback adinkra">
-                  <HomeIcon size={44} />
+        <div className="pay-main-single">
+          {/* Subscription & Checkout Progress Stepper */}
+          <nav className="pay-stepper-wrap" aria-label="Subscription and payment progress">
+            <div className="pay-stepper-track" aria-hidden="true">
+              <div className="pay-stepper-fill" style={{ width: `${pct}%` }} />
+            </div>
+            <ol className="pay-stepper-list">
+              {stepperItems.map((s) => {
+                const isDone = inUnlockedView ? s.step <= 4 : s.step < activeStep
+                const isCurrent = !inUnlockedView && s.step === activeStep
+                return (
+                  <li
+                    key={s.step}
+                    className={`pay-stepper-item${isDone ? ' done' : ''}${isCurrent ? ' active' : ''}`}
+                    aria-current={isCurrent ? 'step' : undefined}
+                  >
+                    <span className="pay-stepper-node" aria-hidden="true">
+                      {isDone ? <Check size={13} strokeWidth={2.8} /> : s.step}
+                    </span>
+                    <div className="pay-stepper-copy">
+                      <span className="pay-stepper-title">{s.title}</span>
+                      <span className="pay-stepper-sub">{s.sub}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+
+          {/* Focused Checkout Experience */}
+          {inUnlockedView ? (
+            <div className="pay-branded-card">
+              <div className="pay-brand-banner">
+                <div className="pay-brand-banner-top">
+                  <div className="pay-brand-mark-row">
+                    <span className="pay-brand-emblem">
+                      <img src="/logo-emblem.png" alt="ForRent" />
+                    </span>
+                    <div>
+                      <div className="pay-brand-name">ForRent Access Pass</div>
+                      <div className="pay-brand-sub">Active Membership</div>
+                    </div>
+                  </div>
+                  <span className="pay-brand-days">{daysLeft(subscription?.expires_at)}d left</span>
                 </div>
-              )}
-              <div className="pay-hero-scrim" aria-hidden />
-              <div className="pay-hero-caption">
-                <span className="pay-hero-eyebrow">
-                  {entitled ? 'Membership Active' : `${days}-Day Website Pass`}
-                </span>
-                <strong>{ghs(fee)} flat access fee · Zero hidden commissions</strong>
+                <Kente />
+              </div>
+
+              <div className="pay-brand-body stack">
+                <div className="pay-unlocked-row">
+                  <CheckCircle2 size={22} color="var(--ok)" />
+                  <div>
+                    <strong>Full website access unlocked</strong>
+                    <div className="small muted">
+                      {profile?.role === 'admin'
+                        ? 'Administrator unlimited access'
+                        : `Valid until ${fmtDate(subscription?.expires_at)}`}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pay-receipt-table">
+                  <div className="pay-summary-row">
+                    <span className="muted">Member</span>
+                    <strong className="pay-truncate">{profile?.full_name || profile?.email}</strong>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Role</span>
+                    <span style={{ textTransform: 'capitalize', fontWeight: 600 }}>
+                      {profile?.role}
+                    </span>
+                  </div>
+                </div>
+
+                <Link to={nextPath} className="btn btn-gold btn-block pay-primary-btn">
+                  Enter ForRent Website
+                  <ArrowRight size={17} />
+                </Link>
+
+                {profile?.role !== 'admin' && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-block pay-secondary-btn"
+                    onClick={() => {
+                      setExtending(true)
+                      setStage('choose_method')
+                      setError('')
+                    }}
+                  >
+                    <CreditCard size={17} />
+                    Extend pass ({ghs(fee)})
+                  </button>
+                )}
               </div>
             </div>
-
-            <div className="pay-heading-block">
-              <h1>
-                {entitled
-                  ? 'Your ForRent access is active.'
-                  : 'Unlock every home and direct landlord contact.'}
-              </h1>
-              <p className="muted pay-lead">
-                {entitled
-                  ? `Active until ${fmtDate(subscription?.expires_at)} (${daysLeft(subscription?.expires_at)} days left). Step straight into the marketplace or extend your pass anytime.`
-                  : `Pay ${ghs(fee)} once through Paystack for ${days} days of unrestricted access to listings, maps, and verified owners across Ghana.`}
-              </p>
-            </div>
-
-            <ol className="pay-list">
-              {PASS_FEATURES.map((item) => (
-                <li key={item.num} className="pay-list-row">
-                  <span className="pay-list-num">{item.num}</span>
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p className="muted">{item.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* Right Column: Interactive Paystack Checkout Card */}
-          <aside className="pay-checkout-wrap">
-            <div className="card pay-checkout-card">
-              {entitled ? (
-                <div className="stack">
-                  <div className="pay-card-head">
+          ) : stage === 'choose_method' ? (
+            <div className="pay-checkout-card">
+              <div className="stack">
+                <div className="pay-card-mini-brand">
+                  <div className="pay-card-mini-brand-left">
+                    <span className="pay-card-mini-logo">
+                      <img src="/logo-emblem.png" alt="ForRent" />
+                    </span>
                     <div>
-                      <span className="small muted">Active Membership</span>
-                      <div className="pay-status-title">
-                        <CheckCircle2 size={22} color="var(--ok)" />
-                        <span>Unlocked</span>
+                      <div className="pay-card-mini-title">ForRent Website Pass</div>
+                      <div className="pay-card-mini-sub">Ghana Rentals · Full Access</div>
+                    </div>
+                  </div>
+                  <ShieldCheck size={18} color="var(--gold-2)" aria-hidden="true" />
+                </div>
+
+                <div className="pay-card-head">
+                  <div className="pay-price-fig">{ghs(fee)}</div>
+                  <span className="pay-duration-tag">{days} days</span>
+                </div>
+
+                <div className="pay-method-group">
+                  <span className="pay-section-label">Preferred Paystack channel</span>
+                  <div className="pay-method-grid" role="radiogroup" aria-label="Payment method">
+                    {METHOD_OPTIONS.map((opt) => {
+                      const active = method === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`pay-method-btn${active ? ' active' : ''}`}
+                          onClick={() => setMethod(opt.id)}
+                        >
+                          <div className="pay-method-left">
+                            <div className="pay-method-title-row">
+                              <opt.Icon size={16} aria-hidden="true" />
+                              <span className="pay-method-label">{opt.label}</span>
+                            </div>
+                            <span className="pay-method-hint">{opt.hint}</span>
+                          </div>
+                          <ChannelLogos channel={opt.id} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="pay-summary-lines">
+                  <div className="pay-summary-row">
+                    <span className="muted">Account</span>
+                    <span className="pay-truncate">{profile?.email}</span>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Duration</span>
+                    <span>{days} days · No auto-debit</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-gold btn-block pay-primary-btn"
+                  onClick={() => {
+                    setError('')
+                    setStage('summary')
+                  }}
+                >
+                  <Receipt size={17} />
+                  Review Payment Summary
+                  <ArrowRight size={17} />
+                </button>
+
+                {extending && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-block btn-sm pay-secondary-btn"
+                    onClick={() => setExtending(false)}
+                  >
+                    Cancel extension
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-block pay-secondary-btn"
+                  onClick={checkExistingAccess}
+                >
+                  <RefreshCw size={15} />
+                  {pendingPay.data ? 'Verify pending payment' : 'Already paid? Check access'}
+                </button>
+
+                <div className="pay-trust-foot">
+                  <PaystackLogoMark />
+                  <span>Powered by Paystack · Encrypted GH₵ checkout</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Branded ForRent Payment Summary Card before Paystack checkout */
+            <div className="pay-branded-card" aria-label="ForRent official payment summary">
+              <div className="pay-brand-banner">
+                <div className="pay-brand-banner-top">
+                  <div className="pay-brand-mark-row">
+                    <span className="pay-brand-emblem">
+                      <img src="/logo-emblem.png" alt="ForRent" />
+                    </span>
+                    <div>
+                      <div className="pay-brand-name">ForRent Checkout Summary</div>
+                      <div className="pay-brand-sub">
+                        {extending ? 'Pass Extension' : 'Full Website Access'}
                       </div>
                     </div>
-                    <div className="pay-price-fig">{daysLeft(subscription?.expires_at)}d left</div>
                   </div>
+                  <span className="pay-brand-days">{days} days</span>
+                </div>
+                <Kente />
+              </div>
 
-                  <div className="pay-summary-lines">
-                    <div className="pay-summary-row">
-                      <span className="muted">Account</span>
-                      <strong>{profile?.full_name || profile?.email}</strong>
-                    </div>
-                    <div className="pay-summary-row">
-                      <span className="muted">Valid until</span>
-                      <strong>
-                        {profile?.role === 'admin' ? 'Unlimited' : fmtDate(subscription?.expires_at)}
-                      </strong>
-                    </div>
+              <div className="pay-brand-body stack">
+                <div className="pay-receipt-header">
+                  <div>
+                    <span className="small muted">Amount due today</span>
+                    <div className="pay-price-fig">{ghs(fee)}</div>
                   </div>
+                  <button
+                    type="button"
+                    className="pay-edit-link"
+                    onClick={() => {
+                      setStage('choose_method')
+                      setError('')
+                    }}
+                    disabled={stage === 'initializing' || stage === 'verifying'}
+                  >
+                    <ArrowLeft size={14} />
+                    Change method
+                  </button>
+                </div>
 
-                  <Link to={nextPath} className="btn btn-gold btn-block pay-primary-btn">
-                    Enter ForRent Website
-                    <ArrowRight size={17} />
-                  </Link>
+                <div className="pay-receipt-table">
+                  <div className="pay-summary-row">
+                    <span className="muted">Account holder</span>
+                    <strong className="pay-truncate">
+                      {profile?.full_name || profile?.email}
+                    </strong>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Receipt email</span>
+                    <span className="pay-truncate">{profile?.email}</span>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Payment method</span>
+                    <ChannelLogos channel={method} />
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Access valid until</span>
+                    <span className="pay-tabular">{fmtDate(projectedExpiry)}</span>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Marketplace pass fee</span>
+                    <span className="pay-tabular">{ghs(fee)}</span>
+                  </div>
+                  <div className="pay-summary-row">
+                    <span className="muted">Platform & setup fee</span>
+                    <span className="pay-tabular">GH₵0.00</span>
+                  </div>
+                  <div className="pay-summary-row pay-summary-total">
+                    <strong>Total payable</strong>
+                    <strong className="pay-tabular">{ghs(fee)}</strong>
+                  </div>
+                </div>
 
-                  {profile?.role !== 'admin' && (
+                {error && (
+                  <p className="alert bad" role="alert" style={{ margin: 0 }}>
+                    {error}
+                  </p>
+                )}
+
+                {stage === 'verifying' ? (
+                  <div className="pay-verifying-box">
+                    <Spinner />
+                    <strong>Confirming with Paystack…</strong>
+                    <p className="small muted" style={{ margin: 0 }}>
+                      Verifying transaction and unlocking your account.
+                    </p>
+                  </div>
+                ) : (
+                  <>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-block"
+                      className="btn btn-gold btn-block pay-primary-btn"
                       onClick={startPaystackPayment}
-                      disabled={stage === 'initializing' || stage === 'verifying'}
+                      disabled={stage === 'initializing' || !isConfigured}
                     >
-                      <CreditCard size={17} />
+                      <Lock size={17} />
                       {stage === 'initializing'
-                        ? 'Starting Paystack…'
-                        : `Extend another ${days} days (${ghs(fee)})`}
+                        ? 'Launching Paystack…'
+                        : `Confirm & Pay ${ghs(fee)} with Paystack`}
                     </button>
-                  )}
-                </div>
-              ) : (
-                <div className="stack">
-                  <div className="pay-card-head">
-                    <div>
-                      <span className="small muted">ForRent Full Access · {days} Days</span>
-                      <div className="pay-price-fig">{ghs(fee)}</div>
-                    </div>
-                  </div>
 
-                  <div className="pay-method-group">
-                    <span className="pay-section-label">Choose payment method</span>
-                    <div className="pay-method-grid" role="radiogroup" aria-label="Payment method">
-                      {METHOD_OPTIONS.map((opt) => {
-                        const active = method === opt.id
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            className={`pay-method-btn${active ? ' active' : ''}`}
-                            onClick={() => setMethod(opt.id)}
-                            disabled={stage === 'initializing' || stage === 'verifying'}
-                          >
-                            <opt.Icon size={17} />
-                            <span className="pay-method-label">{opt.label}</span>
-                            <span className="pay-method-hint">{opt.hint}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="pay-summary-lines">
-                    <div className="pay-summary-row">
-                      <span className="muted">Account</span>
-                      <span className="pay-truncate">{profile?.email}</span>
-                    </div>
-                    <div className="pay-summary-row">
-                      <span className="muted">Access window</span>
-                      <span>{days} days · One-time fee</span>
-                    </div>
-                    <div className="pay-summary-row pay-summary-total">
-                      <strong>Total due</strong>
-                      <strong className="pay-tabular">{ghs(fee)}</strong>
-                    </div>
-                  </div>
-
-                  {error && (
-                    <p className="alert bad" role="alert" style={{ margin: 0 }}>
-                      {error}
-                    </p>
-                  )}
-
-                  {stage === 'verifying' ? (
-                    <div className="pay-verifying-box">
-                      <Spinner />
-                      <strong>Confirming with Paystack…</strong>
-                      <p className="small muted" style={{ margin: 0 }}>
-                        Verifying transaction and unlocking your account.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-gold btn-block pay-primary-btn"
-                        onClick={startPaystackPayment}
-                        disabled={stage === 'initializing' || !isConfigured}
-                      >
-                        <Lock size={17} />
-                        {stage === 'initializing'
-                          ? 'Connecting to Paystack…'
-                          : `Pay ${ghs(fee)} with Paystack`}
-                      </button>
-
-                      {activeTx && stage === 'pending_checkout' && (
-                        <div className="pay-pending-panel">
-                          <div className="small">
-                            <strong>Checkout ready</strong> · Ref{' '}
-                            <span className="pay-tabular">{activeTx.reference.slice(-10)}</span>
-                          </div>
-                          <div className="pay-pending-actions">
-                            <a
-                              href={activeTx.authorization_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-ghost btn-sm"
-                            >
-                              <ExternalLink size={14} />
-                              Open Paystack page
-                            </a>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => verifyAndUnlock(activeTx.reference)}
-                            >
-                              <RefreshCw size={14} />
-                              Verify payment
-                            </button>
-                          </div>
+                    {activeTx && stage === 'pending_checkout' && (
+                      <div className="pay-pending-panel">
+                        <div className="small">
+                          <strong>Paystack reference</strong>{' '}
+                          <span className="pay-tabular">{activeTx.reference}</span>
                         </div>
-                      )}
+                        <div className="pay-pending-actions">
+                          <a
+                            href={activeTx.authorization_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <ExternalLink size={14} />
+                            Open Paystack
+                          </a>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => verifyAndUnlock(activeTx.reference)}
+                          >
+                            <RefreshCw size={14} />
+                            Verify payment
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
 
-                      {stage !== 'pending_checkout' && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-block btn-sm"
-                          onClick={checkExistingAccess}
-                        >
-                          <RefreshCw size={15} />
-                          {pendingPay.data
-                            ? 'Verify recent pending payment'
-                            : 'Already paid? Check access'}
-                        </button>
-                      )}
-                    </>
-                  )}
-
-                  <div className="pay-trust-foot">
-                    <ShieldCheck size={15} color="var(--forest)" />
-                    <span>Secured by Paystack · Mobile Money, Visa & Mastercard</span>
-                  </div>
+                <div className="pay-trust-foot">
+                  <PaystackLogoMark />
+                  <span>Powered by Paystack · Encrypted GH₵ checkout</span>
                 </div>
-              )}
+              </div>
             </div>
-          </aside>
+          )}
         </div>
       </main>
 

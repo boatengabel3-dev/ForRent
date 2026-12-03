@@ -1,7 +1,10 @@
 :root {
   --forest: #123C32; --forest-2: #1B5244; --gold: #D4A84F; --gold-2: #B98E36; --ivory: #F8F5ED;
   --terracotta: #B76546; --earth: #76513B; --olive: #89927A;
-  --white: #FFFFFF; --cream: #F4F0E7; --charcoal: #252A27; --grey: #858A84; --line: #E4DED0;
+  --white: #FFFFFF; --cream: #F4F0E7; --charcoal: #252A27; --grey: #6F756F; --line: #E4DED0;
+  --bg-page: #F8F5ED; --bg-surface: #FFFFFF; --bg-subtle: #F4F0E7; --bg-elevated: #FFFFFF;
+  --ink-heading: #123C32; --ink-body: #252A27; --ink-accent: #123C32; --ink-soft: #6F756F;
+  --nav-bg: rgba(248, 245, 237, 0.92); --input-bg: rgba(255, 255, 255, 0.92);
   --flag-red: #B3392F; --ok: #1F7A4D; --warn: #B7791F; --danger: #B3392F;
   --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
@@ -12,3 +15,29 @@
   --glass-bg: rgba(248,245,237,.72); --glass-border: rgba(255,255,255,.6);
   --nav-h: 70px;
 }
+
+[data-theme="dark"] {
+  --ivory: #0B1613;
+  --white: #11221D;
+  --cream: #0E1C18;
+  --charcoal: #D6D0C2;
+  --earth: #C9A98D;
+  --grey: #96A39B;
+  --line: rgba(212, 168, 79, 0.17);
+  --bg-page: #0B1613;
+  --bg-surface: #11221D;
+  --bg-subtle: #0E1B17;
+  --bg-elevated: #172C26;
+  --ink-heading: #EFE8D8;
+  --ink-body: #D6D0C2;
+  --ink-accent: #E2B85F;
+  --ink-soft: #96A39B;
+  --nav-bg: rgba(11, 22, 19, 0.9);
+  --input-bg: rgba(16, 32, 28, 0.96);
+  --shadow-1: 0 1px 3px rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.25);
+  --shadow-2: 0 4px 12px rgba(0,0,0,.38), 0 16px 34px rgba(0,0,0,.34);
+  --shadow-3: 0 12px 28px rgba(0,0,0,.48), 0 28px 64px rgba(0,0,0,.52);
+  --glass-bg: rgba(14, 28, 24, 0.84);
+  --glass-border: rgba(212, 168, 79, 0.2);
+}
+

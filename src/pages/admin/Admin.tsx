@@ -1,7 +1,25 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, Users as UsersIcon, Building2, Wallet, Flag, ClipboardCheck, Clock, UserCheck, Home, BadgeCheck, CalendarX } from 'lucide-react'
+import {
+  ArrowRight,
+  BadgeCheck,
+  Building2,
+  CalendarX,
+  ClipboardCheck,
+  Download,
+  Flag,
+  Home,
+  Mail,
+  MessageSquare,
+  RefreshCw,
+  ScrollText,
+  Settings,
+  ShieldAlert,
+  UserCheck,
+  Users as UsersIcon,
+  Wallet,
+} from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, Kpi, KpiSkeleton, Modal, Pager, TableSkeleton } from '../../components/Common'
 import { BarChart, HBars, LineChart } from '../../components/Charts'
@@ -31,20 +49,540 @@ export default function Admin({ page }: { page: string }) {
 const rpcErr = (toast: (m: string, t?: any) => void) => (e: unknown) => toast(errMsg(e), 'bad')
 async function rpc(name: string, args: object) { const { error, data } = await supabase.rpc(name, args); if (error) throw error; return data }
 
-/* ---------------- Overview ---------------- */
+/* ---------------- Comprehensive Website Overview ---------------- */
 function Overview() {
-  const k = useQuery({ queryKey: ['admin-kpis'], queryFn: async () => ((await rpc('admin_kpis', {})) ?? {}) as any })
-  if (k.isLoading) return <KpiSkeleton count={10} />
+  const qc = useQueryClient()
+  const toast = useToast()
+
+  const k = useQuery({
+    queryKey: ['admin-kpis'],
+    queryFn: async () => ((await rpc('admin_kpis', {})) ?? {}) as any,
+  })
+
+  const snapshot = useQuery({
+    queryKey: ['admin-website-snapshot'],
+    queryFn: async () => {
+      const nowIso = new Date().toISOString()
+      const [
+        usersRes,
+        subsCountRes,
+        subsListRes,
+        pendingPropsRes,
+        recentPropsRes,
+        paymentsRes,
+        reportsRes,
+        inquiriesCountRes,
+        inquiriesRes,
+        messagesRes,
+        pendingVerifyRes,
+        auditRes,
+      ] = await Promise.all([
+        supabase.from('profiles').select('id,full_name,email,role,account_status,created_at').order('created_at', { ascending: false }).limit(6),
+        supabase.from('tenant_subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'active').gt('expires_at', nowIso),
+        supabase.from('tenant_subscriptions').select('id,status,starts_at,expires_at,profiles:tenant_id(full_name,email,role)').eq('status', 'active').gt('expires_at', nowIso).order('starts_at', { ascending: false }).limit(6),
+        supabase.from('properties').select('id,title,city,region,monthly_rent,listing_status,created_at,profiles:landlord_id(full_name,email),property_images(count)').eq('listing_status', 'pending_approval').order('created_at', { ascending: false }).limit(5),
+        supabase.from('properties').select('id,title,city,region,monthly_rent,listing_status,created_at').order('created_at', { ascending: false }).limit(6),
+        supabase.from('payments').select('id,reference,payment_type,amount,status,created_at,profiles:user_id(full_name,email)').order('created_at', { ascending: false }).limit(6),
+        supabase.from('property_reports').select('id,reason,status,created_at,properties(id,title),profiles:reporter_id(email)').in('status', ['open', 'reviewing']).order('created_at', { ascending: false }).limit(5),
+        supabase.from('property_inquiries').select('id', { count: 'exact', head: true }),
+        supabase.from('property_inquiries').select('id,status,created_at,properties(id,title),profiles:tenant_id(full_name,email)').order('created_at', { ascending: false }).limit(5),
+        supabase.from('contact_messages').select('id,name,email,subject,status,created_at').eq('status', 'new').order('created_at', { ascending: false }).limit(5),
+        supabase.from('landlord_profiles').select('landlord_id,location,verification_status,profiles:landlord_id(full_name,email)').eq('verification_status', 'pending').limit(5),
+        supabase.from('admin_audit_logs').select('id,action,target_type,created_at,profiles:admin_id(email)').order('created_at', { ascending: false }).limit(6),
+      ])
+
+      return {
+        users: usersRes.data ?? [],
+        activePassesCount: subsCountRes.count ?? 0,
+        activePasses: subsListRes.data ?? [],
+        pendingProps: pendingPropsRes.data ?? [],
+        recentProps: recentPropsRes.data ?? [],
+        payments: paymentsRes.data ?? [],
+        openReports: reportsRes.data ?? [],
+        inquiriesCount: inquiriesCountRes.count ?? 0,
+        inquiries: inquiriesRes.data ?? [],
+        newMessages: messagesRes.data ?? [],
+        pendingVerifications: pendingVerifyRes.data ?? [],
+        auditLogs: auditRes.data ?? [],
+      }
+    },
+  })
+
+  const approveProperty = useMutation({
+    mutationFn: (id: string) => rpc('admin_review_property', { p_id: id, p_decision: 'approve', p_note: null }),
+    onSuccess: () => {
+      toast('Listing approved and published.', 'ok')
+      qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
+      qc.invalidateQueries({ queryKey: ['admin-kpis'] })
+      qc.invalidateQueries({ queryKey: ['admin-props'] })
+    },
+    onError: rpcErr(toast),
+  })
+
+  const resolveReport = useMutation({
+    mutationFn: (v: { id: string; status: string }) => rpc('admin_resolve_report', { p_id: v.id, p_status: v.status, p_note: null }),
+    onSuccess: () => {
+      toast('Report updated.', 'ok')
+      qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
+      qc.invalidateQueries({ queryKey: ['admin-kpis'] })
+      qc.invalidateQueries({ queryKey: ['admin-reports'] })
+    },
+    onError: rpcErr(toast),
+  })
+
+  const markMessageHandled = async (id: string) => {
+    const { error } = await supabase.from('contact_messages').update({ status: 'handled' }).eq('id', id)
+    if (error) {
+      toast(error.message, 'bad')
+      return
+    }
+    toast('Message marked handled.', 'ok')
+    qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
+    qc.invalidateQueries({ queryKey: ['admin-contact'] })
+  }
+
+  const refreshAll = () => {
+    qc.invalidateQueries({ queryKey: ['admin-kpis'] })
+    qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
+    qc.invalidateQueries({ queryKey: ['admin-analytics'] })
+  }
+
+  if (k.isLoading) return <KpiSkeleton count={12} />
+
   const d = k.data ?? {}
-  return (<>
-    <div className="kpis">
-      <Kpi label="Total users" value={d.total_users} icon={<UsersIcon size={14} />} /><Kpi label="Tenants" value={d.tenants} /><Kpi label="Landlords" value={d.landlords} />
-      <Kpi label="Total properties" value={d.properties} icon={<Building2 size={14} />} /><Kpi label="Published" value={d.published} icon={<Home size={14} />} />
-      <Kpi label="Pending approvals" value={d.pending_approvals} icon={<ClipboardCheck size={14} />} /><Kpi label="Successful payments" value={d.successful_payments} icon={<BadgeCheck size={14} />} />
-      <Kpi label="Total revenue" value={ghs(d.revenue)} icon={<Wallet size={14} />} /><Kpi label="Pending reports" value={d.pending_reports} icon={<Flag size={14} />} /><Kpi label="Expired listings" value={d.expired} icon={<CalendarX size={14} />} />
+  const s = snapshot.data
+
+  const quickLinks = [
+    {
+      to: '/admin/approvals',
+      label: 'Pending Approvals',
+      sub: 'Listings awaiting review',
+      count: d.pending_approvals ?? s?.pendingProps.length ?? 0,
+      Icon: ClipboardCheck,
+      attention: (d.pending_approvals ?? 0) > 0,
+    },
+    {
+      to: '/admin/reports',
+      label: 'Open Reports',
+      sub: 'Flagged listings',
+      count: d.pending_reports ?? s?.openReports.length ?? 0,
+      Icon: Flag,
+      attention: (d.pending_reports ?? 0) > 0,
+    },
+    {
+      to: '/admin/landlords',
+      label: 'Landlord IDs',
+      sub: 'Pending verification',
+      count: s?.pendingVerifications.length ?? 0,
+      Icon: UserCheck,
+      attention: (s?.pendingVerifications.length ?? 0) > 0,
+    },
+    {
+      to: '/admin/announcements',
+      label: 'Contact Inbox',
+      sub: 'Unread messages',
+      count: s?.newMessages.length ?? 0,
+      Icon: Mail,
+      attention: (s?.newMessages.length ?? 0) > 0,
+    },
+    {
+      to: '/admin/payments',
+      label: 'Paystack Payments',
+      sub: 'Verified transactions',
+      count: d.successful_payments ?? 0,
+      Icon: Wallet,
+      attention: false,
+    },
+    {
+      to: '/admin/settings',
+      label: 'Platform Settings',
+      sub: 'Fees, days & support',
+      count: null,
+      Icon: Settings,
+      attention: false,
+    },
+  ]
+
+  return (
+    <div className="admin-overview-section">
+      {/* Toolbar & Refresh */}
+      <div className="row between">
+        <div>
+          <h2 style={{ margin: 0, fontSize: '1.35rem' }}>ForRent Website Overview</h2>
+          <p className="small muted" style={{ margin: '.15rem 0 0' }}>
+            Live snapshot across accounts, active Paystack access passes, listings, inquiries, moderation, and revenue.
+          </p>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={refreshAll}>
+          <RefreshCw size={14} />
+          Refresh snapshot
+        </button>
+      </div>
+
+      {/* Quick Command Cards */}
+      <div className="admin-quick-grid">
+        {quickLinks.map((q) => (
+          <Link
+            key={q.to}
+            to={q.to}
+            className={`admin-quick-card${q.attention ? ' attention' : ''}`}
+          >
+            <div className="admin-quick-left">
+              <span className="admin-quick-icon" aria-hidden="true">
+                <q.Icon size={17} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div className="admin-quick-label">{q.label}</div>
+                <div className="admin-quick-sub">{q.sub}</div>
+              </div>
+            </div>
+            {q.count !== null ? (
+              <span className="admin-quick-count">{q.count}</span>
+            ) : (
+              <ArrowRight size={16} color="var(--ink-soft)" />
+            )}
+          </Link>
+        ))}
+      </div>
+
+      {/* Full Website KPI Grid */}
+      <div className="kpis">
+        <Kpi label="Total users" value={d.total_users ?? 0} icon={<UsersIcon size={14} />} />
+        <Kpi label="Tenants" value={d.tenants ?? 0} />
+        <Kpi label="Landlords" value={d.landlords ?? 0} />
+        <Kpi label="Active access passes" value={s?.activePassesCount ?? 0} icon={<BadgeCheck size={14} />} />
+        <Kpi label="Total properties" value={d.properties ?? 0} icon={<Building2 size={14} />} />
+        <Kpi label="Published listings" value={d.published ?? 0} icon={<Home size={14} />} />
+        <Kpi label="Pending approvals" value={d.pending_approvals ?? 0} icon={<ClipboardCheck size={14} />} />
+        <Kpi label="Successful payments" value={d.successful_payments ?? 0} icon={<BadgeCheck size={14} />} />
+        <Kpi label="Total revenue" value={ghs(d.revenue ?? 0)} icon={<Wallet size={14} />} />
+        <Kpi label="Tenant inquiries" value={s?.inquiriesCount ?? 0} icon={<MessageSquare size={14} />} />
+        <Kpi label="Pending reports" value={d.pending_reports ?? 0} icon={<Flag size={14} />} />
+        <Kpi label="Expired listings" value={d.expired ?? 0} icon={<CalendarX size={14} />} />
+      </div>
+
+      {/* Moderation & Inbox Action Queues */}
+      <div className="grid g2" style={{ alignItems: 'start' }}>
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <ClipboardCheck size={17} color="var(--ink-accent)" />
+              Listings Awaiting Approval
+            </h3>
+            <Link to="/admin/approvals" className="admin-panel-link">
+              All approvals <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={3} cols={2} />
+          ) : s?.pendingProps.length ? (
+            <div className="admin-mini-list">
+              {s.pendingProps.map((p: any) => (
+                <div className="admin-mini-row" key={p.id}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">{p.title}</span>
+                    <span className="admin-mini-meta">
+                      {p.city}, {p.region} · {ghs(p.monthly_rent)}/mo · {p.profiles?.email ?? 'Landlord'}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Link to={`/properties/${p.id}`} className="btn btn-ghost btn-sm">
+                      Review
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={approveProperty.isPending}
+                      onClick={() => approveProperty.mutate(p.id)}
+                    >
+                      Approve
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              All submitted listings have been reviewed.
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <ShieldAlert size={17} color="var(--ink-accent)" />
+              Reports, ID Verifications & Inbox
+            </h3>
+            <Link to="/admin/reports" className="admin-panel-link">
+              Open queue <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={3} cols={2} />
+          ) : (
+            <div className="admin-mini-list">
+              {s?.openReports.map((r: any) => (
+                <div className="admin-mini-row" key={`rep-${r.id}`}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">
+                      Report: {r.properties?.title ?? 'Removed property'}
+                    </span>
+                    <span className="admin-mini-meta">
+                      {r.reason?.replaceAll('_', ' ')} · {r.profiles?.email ?? 'Reporter'}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => resolveReport.mutate({ id: r.id, status: 'resolved' })}
+                    >
+                      Resolve
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {s?.pendingVerifications.map((v: any) => (
+                <div className="admin-mini-row" key={`ver-${v.landlord_id}`}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">
+                      ID Verification: {v.profiles?.full_name || v.profiles?.email || 'Landlord'}
+                    </span>
+                    <span className="admin-mini-meta">
+                      {v.location || 'Ghana'} · {v.profiles?.email}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Badge tone="warn">pending</Badge>
+                    <Link to="/admin/landlords" className="btn btn-ghost btn-sm">
+                      Inspect
+                    </Link>
+                  </div>
+                </div>
+              ))}
+
+              {s?.newMessages.map((m: any) => (
+                <div className="admin-mini-row" key={`msg-${m.id}`}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">
+                      Message: {m.subject || m.name}
+                    </span>
+                    <span className="admin-mini-meta">
+                      {m.email} · {fmtDate(m.created_at)}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => markMessageHandled(m.id)}
+                    >
+                      Mark handled
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {!s?.openReports.length && !s?.pendingVerifications.length && !s?.newMessages.length && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  No pending reports, ID checks, or unread contact messages.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Website Trends & Revenue Analytics */}
+      <Analytics />
+
+      {/* Live Website Activity Panels */}
+      <div className="grid g2" style={{ alignItems: 'start' }}>
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <UsersIcon size={17} color="var(--ink-accent)" />
+              Recent Accounts & Active Passes
+            </h3>
+            <Link to="/admin/users" className="admin-panel-link">
+              All users <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={4} cols={2} />
+          ) : s?.users.length ? (
+            <div className="admin-mini-list">
+              {s.users.map((u: any) => (
+                <div className="admin-mini-row" key={u.id}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">{u.full_name || u.email}</span>
+                    <span className="admin-mini-meta">
+                      {u.email} · {u.role} · Joined {fmtDate(u.created_at)}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Badge tone={statusTone(u.account_status)}>{u.account_status}</Badge>
+                  </div>
+                </div>
+              ))}
+              {s.activePasses.length > 0 && (
+                <div style={{ paddingTop: '.35rem' }}>
+                  <div className="small muted" style={{ fontWeight: 700, marginBottom: '.4rem' }}>
+                    Latest Active Website Passes ({s.activePassesCount} active)
+                  </div>
+                  {s.activePasses.slice(0, 3).map((sub: any) => (
+                    <div className="admin-mini-row" key={sub.id} style={{ marginBottom: '.4rem' }}>
+                      <div className="admin-mini-info">
+                        <span className="admin-mini-title">
+                          {sub.profiles?.full_name || sub.profiles?.email || 'Member'}
+                        </span>
+                        <span className="admin-mini-meta">
+                          Expires {fmtDate(sub.expires_at)}
+                        </span>
+                      </div>
+                      <Badge tone="ok">active</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              No accounts found yet.
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <Wallet size={17} color="var(--ink-accent)" />
+              Recent Paystack Transactions
+            </h3>
+            <Link to="/admin/payments" className="admin-panel-link">
+              All payments <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={4} cols={2} />
+          ) : s?.payments.length ? (
+            <div className="admin-mini-list">
+              {s.payments.map((p: any) => (
+                <div className="admin-mini-row" key={p.id}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">
+                      {p.profiles?.full_name || p.profiles?.email || 'User'} · {ghs(p.amount)}
+                    </span>
+                    <span className="admin-mini-meta">
+                      {p.payment_type === 'tenant_subscription' ? 'Website access' : 'Listing fee'} · {p.reference}
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Badge tone={statusTone(p.status)}>{p.status}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              No Paystack payments recorded yet.
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <Building2 size={17} color="var(--ink-accent)" />
+              Recent Properties
+            </h3>
+            <Link to="/admin/properties" className="admin-panel-link">
+              All listings <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={4} cols={2} />
+          ) : s?.recentProps.length ? (
+            <div className="admin-mini-list">
+              {s.recentProps.map((p: any) => (
+                <div className="admin-mini-row" key={p.id}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">{p.title}</span>
+                    <span className="admin-mini-meta">
+                      {p.city}, {p.region} · {ghs(p.monthly_rent)}/mo
+                    </span>
+                  </div>
+                  <div className="admin-mini-right">
+                    <Badge tone={statusTone(p.listing_status)}>
+                      {LISTING_STATUS_LABEL[p.listing_status] ?? p.listing_status}
+                    </Badge>
+                    <Link to={`/properties/${p.id}`} className="btn btn-ghost btn-sm">
+                      View
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              No properties listed yet.
+            </p>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="admin-panel-head">
+            <h3>
+              <ScrollText size={17} color="var(--ink-accent)" />
+              Inquiries & Admin Audit Trail
+            </h3>
+            <Link to="/admin/audit" className="admin-panel-link">
+              Full audit log <ArrowRight size={14} />
+            </Link>
+          </div>
+          {snapshot.isLoading ? (
+            <TableSkeleton rows={4} cols={2} />
+          ) : (
+            <div className="admin-mini-list">
+              {s?.inquiries.slice(0, 3).map((inq: any) => (
+                <div className="admin-mini-row" key={`inq-${inq.id}`}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">
+                      Inquiry: {inq.properties?.title || 'Listing'}
+                    </span>
+                    <span className="admin-mini-meta">
+                      From {inq.profiles?.full_name || inq.profiles?.email || 'Tenant'} · {fmtDateTime(inq.created_at)}
+                    </span>
+                  </div>
+                  <Badge tone={statusTone(inq.status)}>{inq.status}</Badge>
+                </div>
+              ))}
+
+              {s?.auditLogs.slice(0, 3).map((log: any) => (
+                <div className="admin-mini-row" key={`aud-${log.id}`}>
+                  <div className="admin-mini-info">
+                    <span className="admin-mini-title">{log.action}</span>
+                    <span className="admin-mini-meta">
+                      {log.profiles?.email ?? 'Admin'} · {log.target_type} · {fmtDateTime(log.created_at)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {!s?.inquiries.length && !s?.auditLogs.length && (
+                <p className="small muted" style={{ margin: 0 }}>
+                  No recent inquiries or admin actions recorded yet.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
-    <Analytics />
-  </>)
+  )
 }
 
 /* ---------------- Analytics with date filters ---------------- */
@@ -70,12 +608,12 @@ function Analytics({ full }: { full?: boolean }) {
       </div>
       {q.isLoading ? <TableSkeleton rows={4} cols={3} /> : q.isError ? <div className="alert bad">{errMsg(q.error)}</div> : a && (
         <div className="grid g2">
-          <div className="chart"><h3>User registrations</h3><LineChart data={a.registrations.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#123C32', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
-          <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={a.revenue.map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#B76546', name: 'Revenue' }]} /></div>
-          {full && <div className="chart"><h3>Monthly revenue (GH₵)</h3><BarChart data={monthly.map((m) => ({ label: m.label, value: m.value / 100 }))} color="#B76546" /></div>}
-          <div className="chart"><h3>Property listing trend</h3><LineChart data={a.listings.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#76513B', name: 'New properties' }]} /></div>
-          <div className="chart"><h3>Payments by category</h3><HBars data={a.payments_by_type.map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Tenant access' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
-          <div className="chart"><h3>Successful vs failed payments</h3><BarChart data={[{ label: 'Successful', value: ok }, { label: 'Failed / abandoned', value: bad }]} color="#1F7A4D" /></div>
+          <div className="chart"><h3>User registrations</h3><LineChart data={a.registrations.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#39A977', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
+          <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={a.revenue.map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#D68868', name: 'Revenue' }]} /></div>
+          {full && <div className="chart"><h3>Monthly revenue (GH₵)</h3><BarChart data={monthly.map((m) => ({ label: m.label, value: m.value / 100 }))} color="#D68868" /></div>}
+          <div className="chart"><h3>Property listing trend</h3><LineChart data={a.listings.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#E2B85F', name: 'New properties' }]} /></div>
+          <div className="chart"><h3>Payments by category</h3><HBars data={a.payments_by_type.map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Access pass' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
+          <div className="chart"><h3>Successful vs failed payments</h3><BarChart data={[{ label: 'Successful', value: ok }, { label: 'Failed / abandoned', value: bad }]} color="#39A977" /></div>
           <div className="chart"><h3>Properties by region</h3><HBars data={a.properties_by_region.map((r: any) => ({ label: r.region, value: r.count }))} /></div>
         </div>)}
     </div>

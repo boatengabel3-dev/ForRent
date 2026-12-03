@@ -27,6 +27,7 @@ import { useEntitled, useNotifications } from '../lib/hooks'
 import { isConfigured } from '../lib/supabase'
 import { Logo, PageSkeleton, Kente } from './Common'
 import { PWAInstallButton } from './PWAInstallButton'
+import { ThemeToggle } from './ThemeToggle'
 import type { Role } from '../lib/types'
 
 interface NavTab {
@@ -127,6 +128,7 @@ export function Navbar() {
           )}
 
           <div className="nav-actions">
+            <ThemeToggle compact />
             <PWAInstallButton variant="nav" />
             {profile ? (
               <>
@@ -269,6 +271,9 @@ export function Navbar() {
                   </>
                 )}
                 <PWAInstallButton variant="mobile" />
+                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-start' }}>
+                  <ThemeToggle />
+                </div>
               </div>
             </motion.nav>
           </>
@@ -574,6 +579,7 @@ export function AdminLayout() {
               <h1>{title}</h1>
             </div>
 
+            <ThemeToggle compact />
             <PWAInstallButton variant="topbar" />
 
             <Link to="/settings" className="topbar-user hide-m" aria-label="Profile settings">

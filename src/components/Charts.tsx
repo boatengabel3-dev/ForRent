@@ -12,21 +12,21 @@ export function LineChart({ data, series, format = (n: number) => String(n) }: {
     <>
       <div className="legend">{series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.name}</span>)}</div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Line chart">
-        {ticks.map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#E4DED0" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#858A84">{format(Math.round(t))}</text></g>)}
+        {ticks.map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="var(--line)" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--ink-soft)">{format(Math.round(t))}</text></g>)}
         {series.map((s) => <polyline key={s.key} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={data.map((d, i) => `${x(i)},${y(Number(d[s.key]) || 0)}`).join(' ')} />)}
-        {data.map((d, i) => i % step === 0 && <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#858A84">{d.label}</text>)}
+        {data.map((d, i) => i % step === 0 && <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--ink-soft)">{d.label}</text>)}
       </svg>
     </>
   )
 }
 
-export function BarChart({ data, color = '#123C32', format = (n: number) => String(n) }: { data: { label: string; value: number }[]; color?: string; format?: (n: number) => string }) {
+export function BarChart({ data, color = 'var(--ink-accent)', format = (n: number) => String(n) }: { data: { label: string; value: number }[]; color?: string; format?: (n: number) => string }) {
   if (!data.length) return <p className="muted small">No data for this range.</p>
   const max = Math.max(1, ...data.map((d) => d.value)); const bw = (W - P.l - P.r) / data.length
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Bar chart">
-      {[0, .5, 1].map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={H - P.b - t * (H - P.t - P.b)} y2={H - P.b - t * (H - P.t - P.b)} stroke="#E4DED0" /><text x={P.l - 6} y={H - P.b - t * (H - P.t - P.b) + 4} textAnchor="end" fontSize="10" fill="#858A84">{format(Math.round(t * max))}</text></g>)}
-      {data.map((d, i) => { const h = (d.value / max) * (H - P.t - P.b); return <g key={i}><rect x={P.l + i * bw + bw * .18} y={H - P.b - h} width={bw * .64} height={h} rx="4" fill={color} /><text x={P.l + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="10" fill="#858A84">{d.label}</text></g> })}
+      {[0, .5, 1].map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={H - P.b - t * (H - P.t - P.b)} y2={H - P.b - t * (H - P.t - P.b)} stroke="var(--line)" /><text x={P.l - 6} y={H - P.b - t * (H - P.t - P.b) + 4} textAnchor="end" fontSize="10" fill="var(--ink-soft)">{format(Math.round(t * max))}</text></g>)}
+      {data.map((d, i) => { const h = (d.value / max) * (H - P.t - P.b); return <g key={i}><rect x={P.l + i * bw + bw * .18} y={H - P.b - h} width={bw * .64} height={h} rx="4" fill={color} /><text x={P.l + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--ink-soft)">{d.label}</text></g> })}
     </svg>
   )
 }

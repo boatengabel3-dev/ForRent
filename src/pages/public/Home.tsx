@@ -301,7 +301,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ background: 'var(--forest)', color: 'var(--ivory)' }}>
+      <section className="section" style={{ background: 'var(--forest)', color: '#F8F5ED' }}>
         <div className="container">
           <h2 style={{ color: '#fff' }}>What we do to keep renting safer</h2>
           <div className="grid g3" style={{ marginTop: '1.5rem' }}>

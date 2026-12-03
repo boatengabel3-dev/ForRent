@@ -59,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const load = useCallback(async (uid: string) => {
+    setLoading(true)
     setProfileMissing(false)
     let { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     if (!data) {

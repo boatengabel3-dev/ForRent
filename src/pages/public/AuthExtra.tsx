@@ -1,27 +1,53 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Building2, KeyRound } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { initialAuthParams, supabase } from '../../lib/supabase'
 import { useAuth, homeFor } from '../../context/AuthContext'
 import { AuthArt } from './Signup'
 import { PageSkeleton } from '../../components/Common'
 
-function readOAuthError(search: string, hash: string): string {
+function parseAuthParams(search: string, hash: string) {
   const sp = new URLSearchParams(search)
   const hp = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash)
-  return (
-    sp.get('error_description') ||
-    hp.get('error_description') ||
-    sp.get('error') ||
-    hp.get('error') ||
-    ''
-  )
+  return {
+    accessToken: hp.get('access_token') || '',
+    refreshToken: hp.get('refresh_token') || '',
+    code: sp.get('code') || '',
+    error:
+      sp.get('error_description') ||
+      hp.get('error_description') ||
+      sp.get('error') ||
+      hp.get('error') ||
+      '',
+  }
+}
+
+const AUTH_ROUTES = new Set([
+  '/',
+  '/login',
+  '/signup',
+  '/auth/callback',
+  '/forgot-password',
+  '/reset-password',
+])
+
+function resolvePostAuthTarget(savedRedirect: string | null, role?: string | null): string {
+  if (!savedRedirect || !savedRedirect.startsWith('/') || AUTH_ROUTES.has(savedRedirect)) {
+    return role ? homeFor(role as any) : '/home'
+  }
+  const isDash =
+    savedRedirect.startsWith('/tenant') ||
+    savedRedirect.startsWith('/landlord') ||
+    savedRedirect.startsWith('/admin')
+  if (isDash && role && !savedRedirect.startsWith('/' + role)) {
+    return homeFor(role as any)
+  }
+  return savedRedirect
 }
 
 export default function AuthExtra({ mode }: { mode: string }) {
   const nav = useNavigate()
   const loc = useLocation()
-  const [sp] = useSearchParams()
   const { session, profile, loading, profileMissing, refreshProfile, signOut } = useAuth()
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
@@ -30,27 +56,96 @@ export default function AuthExtra({ mode }: { mode: string }) {
   const [busy, setBusy] = useState(false)
   const [needsRoleChoice, setNeedsRoleChoice] = useState(false)
   const [choosingRole, setChoosingRole] = useState(false)
+  const [resolvingToken, setResolvingToken] = useState(() => mode === 'callback')
+  const [tokenError, setTokenError] = useState('')
+  const tokenPromiseRef = useRef<Promise<string> | null>(null)
 
-  const oauthErr = mode === 'callback' ? readOAuthError(loc.search, loc.hash) : ''
-
+  // Step 1: Parse and apply Supabase session tokens from URL hash (#access_token / #refresh_token)
+  // or PKCE query (?code=) cleanly before checking AuthContext state.
   useEffect(() => {
-    if (mode !== 'callback' || loading || oauthErr) return
+    if (mode !== 'callback') {
+      setResolvingToken(false)
+      return
+    }
+
+    let active = true
+
+    if (!tokenPromiseRef.current) {
+      tokenPromiseRef.current = (async (): Promise<string> => {
+        const search = loc.search || initialAuthParams.search || window.location.search
+        const hash = loc.hash || initialAuthParams.hash || window.location.hash
+        const parsed = parseAuthParams(search, hash)
+
+        initialAuthParams.search = ''
+        initialAuthParams.hash = ''
+
+        if (parsed.error) {
+          return parsed.error
+        }
+
+        try {
+          // Wait for Supabase client initialization (detectSessionInUrl) first.
+          const { data: existing } = await supabase.auth.getSession()
+
+          if (!existing.session) {
+            if (parsed.accessToken && parsed.refreshToken) {
+              const { error } = await supabase.auth.setSession({
+                access_token: parsed.accessToken,
+                refresh_token: parsed.refreshToken,
+              })
+              if (error) return error.message
+            } else if (parsed.code) {
+              const { error } = await supabase.auth.exchangeCodeForSession(parsed.code)
+              if (error) {
+                const { data: recheck } = await supabase.auth.getSession()
+                if (!recheck.session) return error.message
+              }
+            }
+          }
+
+          // Scrub sensitive OAuth tokens from the browser address bar once parsed.
+          if (
+            window.location.hash.includes('access_token=') ||
+            window.location.search.includes('code=')
+          ) {
+            window.history.replaceState({}, '', '/auth/callback')
+          }
+          return ''
+        } catch (e: any) {
+          return e?.message || 'Unable to complete Google sign-in.'
+        }
+      })()
+    }
+
+    tokenPromiseRef.current.then((errMsg) => {
+      if (!active) return
+      if (errMsg) setTokenError(errMsg)
+      setResolvingToken(false)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [mode, loc.search, loc.hash])
+
+  // Step 2: Once tokens are resolved and session/profile are loaded, lock initial role (or prompt) and redirect.
+  useEffect(() => {
+    if (mode !== 'callback' || resolvingToken || loading || tokenError) return
     localStorage.removeItem('fie_oauth_pending')
+
     if (!session) {
-      const hasCode = sp.has('code') || loc.hash.includes('access_token=')
-      const t = setTimeout(
-        () =>
-          nav('/login', {
-            replace: true,
-            state: {
-              oauthError:
-                'Google sign-in did not complete. Verify that Google OAuth is enabled and your current app URL is added under Supabase Authentication → URL Configuration.',
-            },
-          }),
-        hasCode ? 4500 : 1800,
-      )
+      const t = setTimeout(() => {
+        nav('/login', {
+          replace: true,
+          state: {
+            oauthError:
+              'Google sign-in did not complete. Verify that Google OAuth is enabled and your current app URL is added under Supabase Authentication → URL Configuration.',
+          },
+        })
+      }, 1500)
       return () => clearTimeout(t)
     }
+
     if (!profile) return
 
     let cancelled = false
@@ -60,37 +155,46 @@ export default function AuthExtra({ mode }: { mode: string }) {
 
       if (!profile.role_locked) {
         if (chosen === 'tenant' || chosen === 'landlord') {
-          await supabase.rpc('choose_initial_role', { p_role: chosen })
+          const { error } = await supabase.rpc('choose_initial_role', { p_role: chosen })
+          if (error) {
+            if (!cancelled) setErr(error.message)
+            return
+          }
           await refreshProfile()
           localStorage.removeItem('fie_role')
           localStorage.removeItem('fie_redirect')
           if (!cancelled) {
-            nav(savedRedirect || homeFor(chosen), { replace: true })
+            nav(resolvePostAuthTarget(savedRedirect, chosen), { replace: true })
           }
           return
         }
-        // New Google user signed in from /login without pre-selecting a role
+        // New Google user signed in from /login without pre-selecting Tenant or Landlord
         if (!cancelled) setNeedsRoleChoice(true)
         return
       }
 
       localStorage.removeItem('fie_role')
       localStorage.removeItem('fie_redirect')
-      const isDash =
-        savedRedirect?.startsWith('/tenant') ||
-        savedRedirect?.startsWith('/landlord') ||
-        savedRedirect?.startsWith('/admin')
-      const target =
-        savedRedirect && (!isDash || savedRedirect.startsWith('/' + profile.role))
-          ? savedRedirect
-          : '/home'
-      if (!cancelled) nav(target, { replace: true })
+      if (!cancelled) {
+        nav(resolvePostAuthTarget(savedRedirect, profile.role), { replace: true })
+      }
     })()
 
     return () => {
       cancelled = true
     }
-  }, [mode, loading, oauthErr, session, profile?.id, profile?.role, profile?.role_locked, sp, loc.hash, nav, refreshProfile])
+  }, [
+    mode,
+    resolvingToken,
+    loading,
+    tokenError,
+    session,
+    profile?.id,
+    profile?.role,
+    profile?.role_locked,
+    nav,
+    refreshProfile,
+  ])
 
   const selectGoogleRole = async (r: 'tenant' | 'landlord') => {
     setChoosingRole(true)
@@ -105,11 +209,11 @@ export default function AuthExtra({ mode }: { mode: string }) {
     const savedRedirect = localStorage.getItem('fie_redirect')
     localStorage.removeItem('fie_role')
     localStorage.removeItem('fie_redirect')
-    nav(savedRedirect || homeFor(r), { replace: true })
+    nav(resolvePostAuthTarget(savedRedirect, r), { replace: true })
   }
 
   if (mode === 'callback') {
-    if (oauthErr) {
+    if (tokenError) {
       return (
         <div className="auth">
           <AuthArt title="Let’s try signing in again." />
@@ -117,7 +221,7 @@ export default function AuthExtra({ mode }: { mode: string }) {
             <div className="auth-card glass stack">
               <h2>Google sign-in could not complete</h2>
               <p className="alert bad" role="alert">
-                {oauthErr}
+                {tokenError}
               </p>
               <Link to="/login" className="btn btn-primary btn-block">
                 Back to Sign In

@@ -53,8 +53,6 @@ function OAuthReturnBridge() {
       hp.get('type') === 'recovery'
 
     if (isRecovery) {
-      initialAuthParams.search = ''
-      initialAuthParams.hash = ''
       nav(`/reset-password${search}${hash}`, { replace: true })
       return
     }
@@ -69,8 +67,6 @@ function OAuthReturnBridge() {
       hp.has('error_description')
 
     if (hasAuthParams) {
-      initialAuthParams.search = ''
-      initialAuthParams.hash = ''
       nav(`/auth/callback${search}${hash}`, { replace: true })
       return
     }

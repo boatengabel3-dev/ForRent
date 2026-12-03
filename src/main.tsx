@@ -17,6 +17,26 @@ registerSW({ immediate: true })
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
 
+function dismissPwaSplash() {
+  const splash = document.getElementById('pwa-splash')
+  if (!splash) return
+  const hasOAuthReturn =
+    window.location.hash.includes('access_token=') ||
+    window.location.search.includes('code=') ||
+    window.location.search.includes('error=') ||
+    window.location.hash.includes('error=')
+  if (hasOAuthReturn) {
+    splash.remove()
+    return
+  }
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      splash.classList.add('pwa-splash--hide')
+      window.setTimeout(() => splash.remove(), 400)
+    }, 450)
+  })
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <HelmetProvider>
@@ -34,3 +54,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </HelmetProvider>
   </React.StrictMode>,
 )
+
+dismissPwaSplash()
+

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isConfigured, supabase } from './supabase'
 import { useAuth } from '../context/AuthContext'
+import { dispatchServiceWorkerNotification } from './usePushNotifications'
 
 /** Active paid search access for the signed-in tenant. */
 export function useSubscription() {
@@ -64,11 +65,22 @@ export function useNotifications() {
     queryKey: ['notifications', profile?.id], enabled: isConfigured && Boolean(profile),
     queryFn: async () => (await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100)).data ?? [],
   })
-  // Supabase Realtime: new notifications appear instantly.
+  // Supabase Realtime: new notifications appear instantly and alert backgrounded PWAs.
   useEffect(() => {
     if (!isConfigured || !profile) return
     const ch = supabase.channel('notif-' + profile.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` }, () => qc.invalidateQueries({ queryKey: ['notifications'] }))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` }, (payload) => {
+        qc.invalidateQueries({ queryKey: ['notifications'] })
+        const row = payload.new as { id?: string; title?: string; message?: string; type?: string } | undefined
+        if (row?.title && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dispatchServiceWorkerNotification({
+            id: row.id,
+            title: row.title,
+            message: row.message || '',
+            type: row.type,
+          })
+        }
+      })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [profile?.id, qc])

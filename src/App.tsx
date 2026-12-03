@@ -82,6 +82,23 @@ function OAuthReturnBridge() {
   return null
 }
 
+function PushNavigationBridge() {
+  const nav = useNavigate()
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'NOTIFICATION_NAVIGATE' && typeof event.data.url === 'string') {
+        nav(event.data.url)
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [nav])
+
+  return null
+}
+
 export default function App() {
   const T = Tenant
   const Ld = Landlord
@@ -92,6 +109,7 @@ export default function App() {
       <MetadataManager />
       <OfflineIndicator />
       <OAuthReturnBridge />
+      <PushNavigationBridge />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           {/* Entry & Account Authentication */}

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Compass, Info, LayoutDashboard, LogIn, UserPlus } from 'lucide-react'
@@ -6,17 +7,35 @@ import { PWAInstallButton } from '../../components/PWAInstallButton'
 import { useAuth, homeFor } from '../../context/AuthContext'
 import { MEDIA } from '../../lib/media'
 
+const WELCOME_VIDEO_SRC = '/assets/aistudio/WhatsApp_Video_2026-12-03_at_5.23.07_PM_6a417777.mp4'
+
 export default function Welcome() {
   const { profile } = useAuth()
+  const [videoFailed, setVideoFailed] = useState(false)
 
   return (
     <div className="welcome-page">
-      <img
-        src={MEDIA.heroResidence}
-        alt="Modern residential apartments in East Legon, Accra, Ghana"
-        className="welcome-bg"
-        referrerPolicy="no-referrer"
-      />
+      {videoFailed ? (
+        <img
+          src={MEDIA.heroResidence}
+          alt="Modern residential apartments in East Legon, Accra, Ghana"
+          className="welcome-bg"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <video
+          className="welcome-bg"
+          src={WELCOME_VIDEO_SRC}
+          poster={MEDIA.heroResidence}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          onError={() => setVideoFailed(true)}
+        />
+      )}
       <div className="welcome-bg-scrim" aria-hidden />
       <div className="welcome-accent" aria-hidden />
 

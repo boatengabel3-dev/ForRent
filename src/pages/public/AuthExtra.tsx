@@ -35,6 +35,7 @@ export default function AuthExtra({ mode }: { mode: string }) {
 
   useEffect(() => {
     if (mode !== 'callback' || loading || oauthErr) return
+    localStorage.removeItem('fie_oauth_pending')
     if (!session) {
       const hasCode = sp.has('code') || loc.hash.includes('access_token=')
       const t = setTimeout(() => nav('/login', { replace: true }), hasCode ? 5000 : 2500)
@@ -182,7 +183,7 @@ export default function AuthExtra({ mode }: { mode: string }) {
     setMsg('')
     if (mode === 'forgot') {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${location.origin}/reset-password`,
+        redirectTo: `${location.origin}/?auth=reset`,
       })
       error
         ? setErr(error.message)

@@ -90,6 +90,7 @@ export function GoogleButton({
   const inIframe = typeof window !== 'undefined' && window.self !== window.top
 
   const syncIntent = () => {
+    localStorage.setItem('fie_oauth_pending', '1')
     if (role) localStorage.setItem('fie_role', role)
     else localStorage.removeItem('fie_role')
 
@@ -100,12 +101,14 @@ export function GoogleButton({
     }
   }
 
+  const rootRedirect = typeof window !== 'undefined' ? `${window.location.origin}/` : '/'
+
   const prepareOAuthUrl = async () => {
     if (!isConfigured) return ''
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: rootRedirect,
         skipBrowserRedirect: true,
         queryParams: { prompt: 'select_account' },
       },
@@ -147,7 +150,7 @@ export function GoogleButton({
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: rootRedirect,
           skipBrowserRedirect: true,
           queryParams: { prompt: 'select_account' },
         },
@@ -322,7 +325,7 @@ export default function Signup() {
     const { data: res, error } = await supabase.auth.signUp({
       email: v.email,
       password: v.password,
-      options: { data, emailRedirectTo: `${location.origin}/auth/callback` },
+      options: { data, emailRedirectTo: `${location.origin}/` },
     })
     if (error) return setServerErr(error.message)
     if (res.user && res.user.identities?.length === 0)

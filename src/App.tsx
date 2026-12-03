@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PublicLayout, ProtectedRoute, RequireAuth } from './components/Layout'
 import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
+import { useAuth } from './context/AuthContext'
 
 const L = (f: () => Promise<any>) => lazy(f)
 const Welcome = L(() => import('./pages/public/Welcome'))
@@ -33,6 +34,51 @@ const X = ({ k }: { k: string }) => {
   return <C mode={k} />
 }
 
+function OAuthReturnBridge() {
+  const loc = useLocation()
+  const nav = useNavigate()
+  const { session, loading } = useAuth()
+
+  useEffect(() => {
+    if (loc.pathname !== '/') return
+    const sp = new URLSearchParams(loc.search)
+    const hp = new URLSearchParams(loc.hash.startsWith('#') ? loc.hash.slice(1) : loc.hash)
+
+    const isRecovery =
+      sp.get('auth') === 'reset' ||
+      sp.get('type') === 'recovery' ||
+      hp.get('type') === 'recovery'
+
+    if (isRecovery) {
+      nav(`/reset-password${loc.search}${loc.hash}`, { replace: true })
+      return
+    }
+
+    const hasAuthParams =
+      sp.get('auth') === 'callback' ||
+      sp.has('code') ||
+      sp.has('error') ||
+      sp.has('error_description') ||
+      hp.has('access_token') ||
+      hp.has('error') ||
+      hp.has('error_description')
+
+    if (hasAuthParams) {
+      nav(`/auth/callback${loc.search}${loc.hash}`, { replace: true })
+      return
+    }
+
+    if (!loading && localStorage.getItem('fie_oauth_pending') === '1') {
+      localStorage.removeItem('fie_oauth_pending')
+      if (session) {
+        nav('/auth/callback', { replace: true })
+      }
+    }
+  }, [loc.pathname, loc.search, loc.hash, loading, session, nav])
+
+  return null
+}
+
 export default function App() {
   const T = Tenant
   const Ld = Landlord
@@ -42,6 +88,7 @@ export default function App() {
     <>
       <MetadataManager />
       <OfflineIndicator />
+      <OAuthReturnBridge />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           {/* Entry & Account Authentication */}

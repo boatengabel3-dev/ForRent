@@ -27,8 +27,7 @@ export function isRestrictedHostname(hostname: string): boolean {
   if (!h) return true
   if (LOCAL_HOSTS.has(h)) return true
   if (h.endsWith('.local') || h.endsWith('.localhost')) return true
-  if (h.startsWith('ais-dev-') || h.startsWith('ais-pre-')) return true
-  if (h.endsWith('.run.app')) return true
+  if (h.startsWith('ais-dev-')) return true
   if (h === 'aistudio.google.com' || h.endsWith('.aistudio.google.com')) return true
   if (h.endsWith('.webcontainer.io')) return true
   return false
@@ -39,7 +38,6 @@ export function isRestrictedRequestHost(req: Request): boolean {
     req.get('x-forwarded-host'),
     req.get('host'),
     req.get('origin'),
-    req.get('referer'),
     req.hostname,
   ]
   for (const raw of candidates) {

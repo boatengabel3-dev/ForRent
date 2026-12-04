@@ -18,7 +18,7 @@ export function isRestrictedAdminHost(hostname?: string): boolean {
   if (!host) return true
   if (LOCAL_OR_PREVIEW_HOSTS.has(host)) return true
   if (host.endsWith('.local') || host.endsWith('.localhost')) return true
-  if (host.startsWith('ais-dev-') || host.startsWith('ais-pre-')) return true
+  if (host.startsWith('ais-dev-')) return true
   if (host === 'aistudio.google.com' || host.endsWith('.aistudio.google.com')) return true
   if (host.endsWith('.webcontainer.io')) return true
 

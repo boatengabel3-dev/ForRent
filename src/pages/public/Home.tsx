@@ -6,7 +6,7 @@ import { Search, ShieldCheck, Lock, Eye, Flag, LifeBuoy, ArrowRight, Mic } from 
 import { isConfigured, supabase } from '../../lib/supabase'
 import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard } from '../../components/PropertyCard'
-import { Tilt3DCard } from '../../components/Motion3D'
+import { Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { useAccessibility } from '../../context/AccessibilityContext'
 import { apiJson } from '../../lib/aiClient'
@@ -319,18 +319,13 @@ export default function Home() {
           {isConfigured && previews.isLoading ? (
             <PropertyCardSkeleton key="home-feed-skel" count={3} />
           ) : (
-            <motion.div
-              key="home-feed-cards"
-              className="grid cards"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            >
+            <Stagger3DGrid gridKey="home-feed-cards">
               {(previews.data?.length ? previews.data : SHOWCASE_PROPERTIES).map((p) => (
-                <PropertyCard key={p.id} p={p} />
+                <Stagger3DItem key={p.id}>
+                  <PropertyCard p={p} />
+                </Stagger3DItem>
               ))}
-            </motion.div>
+            </Stagger3DGrid>
           )}
         </AnimatePresence>
       </section>
@@ -343,28 +338,29 @@ export default function Home() {
             {FEATURED_CITIES.map((c) => {
               const cnt = countFor(c.city)
               return (
-                <Link
-                  key={c.city}
-                  to={`/explore?city=${encodeURIComponent(c.city)}`}
-                  className="loc-tile"
-                >
-                  <img
-                    className="loc-tile-img"
-                    src={getCityImage(c.city)}
-                    alt={`${c.city} rental neighbourhood`}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="loc-tile-scrim" />
-                  <div className="loc-tile-body">
-                    <strong>{c.city}</strong>
-                    <span>
-                      {isConfigured && cnt > 0
-                        ? `${cnt} ${cnt === 1 ? 'listing' : 'listings'}`
-                        : c.region}
-                    </span>
-                  </div>
-                </Link>
+                <Tilt3DCard key={c.city} intensity={8} lift={-6}>
+                  <Link
+                    to={`/explore?city=${encodeURIComponent(c.city)}`}
+                    className="loc-tile"
+                  >
+                    <img
+                      className="loc-tile-img"
+                      src={getCityImage(c.city)}
+                      alt={`${c.city} rental neighbourhood`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="loc-tile-scrim" />
+                    <div className="loc-tile-body">
+                      <strong>{c.city}</strong>
+                      <span>
+                        {isConfigured && cnt > 0
+                          ? `${cnt} ${cnt === 1 ? 'listing' : 'listings'}`
+                          : c.region}
+                      </span>
+                    </div>
+                  </Link>
+                </Tilt3DCard>
               )
             })}
           </div>

@@ -146,6 +146,15 @@ export function Navbar() {
             <PWAInstallButton variant="nav" />
             {profile ? (
               <>
+                {profile.role === 'admin' && isAdminConsoleAccessible() && (
+                  <Link
+                    to="/admin"
+                    className="btn btn-gold btn-sm nav-cta"
+                    aria-label="Open Admin Console"
+                  >
+                    Admin Console
+                  </Link>
+                )}
                 <Link
                   to="/notifications"
                   className="nav-icon-btn"
@@ -360,9 +369,11 @@ export function PublicLayout() {
       <GyeNyameBackground subtle />
       <Navbar />
       <main id="main-content" tabIndex={-1} className="with-nav">
-        <Stage3D stageKey={loc.pathname}>
-          <Outlet />
-        </Stage3D>
+        <AnimatePresence mode="wait">
+          <Stage3D stageKey={loc.pathname}>
+            <Outlet />
+          </Stage3D>
+        </AnimatePresence>
       </main>
       <Footer />
     </>
@@ -460,6 +471,9 @@ export function AccountShell({ section }: { section: 'account' | 'landlord' | 't
     { to: '/settings', label: 'Profile Settings' },
     { to: '/notifications', label: 'Notifications' },
     { to: '/payments', label: 'Payment History' },
+    ...(profile?.role === 'admin' && isAdminConsoleAccessible()
+      ? [{ to: '/admin', label: 'Admin Console' }]
+      : []),
     ...(profile?.role !== 'admin' ? [{ to: '/pay', label: 'Access Pass' }] : []),
   ]
 
@@ -602,7 +616,32 @@ export function ProtectedRoute({ role }: { role: Role }) {
   const guard = AccountGuardContent()
   if (guard.state === 'loading') return <PageSkeleton />
   if (guard.state !== 'ok') return guard.el
-  if (guard.profile.role !== role) return <Navigate to={homeFor(guard.profile.role)} replace />
+  if (guard.profile.role !== role) {
+    return (
+      <div className="container section">
+        <div className="card admin-restricted-card stack">
+          <div className="row" style={{ gap: '.65rem', alignItems: 'center' }}>
+            <ShieldAlert size={24} color="var(--warn)" />
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Administrator Role Required</h1>
+          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            You are signed in as <strong>{guard.profile.email}</strong>, whose current role in
+            Supabase is <code>{guard.profile.role}</code>. Set <code>role = &apos;admin&apos;</code>{' '}
+            for this account in Supabase <code>public.profiles</code> (or sign in with your admin
+            account) to enter the Admin Console.
+          </p>
+          <div className="row">
+            <Link to="/home" className="btn btn-primary btn-sm">
+              Return to Website
+            </Link>
+            <Link to="/settings" className="btn btn-ghost btn-sm">
+              Profile Settings
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
   return <AdminLayout />
 }
 
@@ -722,9 +761,11 @@ export function AdminLayout() {
         </div>
 
         <div className="dash-content">
-          <Stage3D stageKey={loc.pathname}>
-            <Outlet />
-          </Stage3D>
+          <AnimatePresence mode="wait">
+            <Stage3D stageKey={loc.pathname}>
+              <Outlet />
+            </Stage3D>
+          </AnimatePresence>
         </div>
       </div>
     </div>

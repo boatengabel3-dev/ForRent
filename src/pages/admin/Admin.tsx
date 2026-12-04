@@ -737,7 +737,9 @@ function AiMetricsPanel() {
       {q.isLoading ? (
         <KpiSkeleton count={5} />
       ) : q.isError ? (
-        <div className="alert bad">{errMsg(q.error)}</div>
+        <p className="small muted" style={{ margin: 0 }}>
+          Server AI usage metrics are unavailable on this host ({errMsg(q.error)}).
+        </p>
       ) : d ? (
         <>
           <div className="kpis">

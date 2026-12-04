@@ -12,6 +12,7 @@ import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { ExplorePropertyMap, cityCoordsFor } from '../../components/PropertyMap'
 import { Empty, Pager, PropertyCardSkeleton } from '../../components/Common'
+import { Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
 import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
 
@@ -359,16 +360,15 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
           {busy ? (
             <PropertyCardSkeleton key="explore-skel" count={6} />
           ) : rows.length ? (
-            <motion.div
-              key={`explore-grid-${page}-${sp.toString()}-${landmarkCenter?.name || ''}-${radiusKm}`}
-              className="grid cards"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+            <Stagger3DGrid
+              gridKey={`explore-grid-${page}-${sp.toString()}-${landmarkCenter?.name || ''}-${radiusKm}`}
             >
-              {rows.map((p: any) => <PropertyCard key={p.id} p={p} />)}
-            </motion.div>
+              {rows.map((p: any) => (
+                <Stagger3DItem key={p.id}>
+                  <PropertyCard p={p} />
+                </Stagger3DItem>
+              ))}
+            </Stagger3DGrid>
           ) : (
             <motion.div
               key="explore-empty"

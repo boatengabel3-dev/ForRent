@@ -255,11 +255,10 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            initial={{ y: 24, scale: .96, rotateX: -8 }}
-            animate={{ y: 0, scale: 1, rotateX: 0 }}
-            exit={{ y: 12, opacity: 0, scale: .97 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-            style={{ transformPerspective: 1000 }}
+            initial={{ opacity: 0, y: 28, scale: 0.93, rotateX: -10, transformPerspective: 1100 }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0, transformPerspective: 1100 }}
+            exit={{ opacity: 0, y: 16, scale: 0.95, rotateX: 6, transformPerspective: 1100 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 24 }}
           >
             <div className="row between"><h3 style={{ margin: 0 }}>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
             <div style={{ marginTop: '1rem' }}>{children}</div>
@@ -286,10 +285,10 @@ export function Kpi({ label, value, icon }: { label: string; value: ReactNode; i
   return (
     <motion.div
       className="kpi"
-      whileHover={{ y: -4, rotateX: 3, scale: 1.015 }}
-      whileTap={{ scale: 0.985 }}
-      transition={{ type: 'spring', stiffness: 340, damping: 24 }}
-      style={{ transformPerspective: 800 }}
+      whileHover={{ y: -5, rotateX: 4, rotateY: -2, scale: 1.02 }}
+      whileTap={{ scale: 0.97, y: 1 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+      style={{ transformPerspective: 900 }}
     >
       <div className="k-label">{icon}{label}</div>
       <div className="k-val">{value}</div>

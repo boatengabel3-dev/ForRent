@@ -4,3 +4,5 @@ dist
 .env.local
 supabase/.env
 supabase/.temp
+.gmp_cache/
+.forrent-ai-events.json

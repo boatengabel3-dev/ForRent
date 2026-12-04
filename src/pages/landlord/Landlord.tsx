@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Plus } from 'lucide-react'
+import { Plus, Languages } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { Badge, DashboardCardSkeleton, Empty, TableSkeleton } from '../../components/Common'
 import { BarChart } from '../../components/Charts'
+import { TranslatePanel } from '../../components/TranslatePanel'
+import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { fmtDate, fmtDateTime, ghs } from '../../lib/format'
 import { LISTING_STATUS_LABEL, statusTone, typeLabel, LANDLORD_FEE_FALLBACK } from '../../lib/constants'
 import { startCheckout } from '../../lib/payments'
@@ -255,6 +257,7 @@ function Inquiries() {
   const qc = useQueryClient()
   const toast = useToast()
   const [reply, setReply] = useState<Record<string, string>>({})
+  const [showTr, setShowTr] = useState<Record<string, boolean>>({})
   const q = useQuery({
     queryKey: ['landlord-inquiries'],
     queryFn: async () =>
@@ -304,34 +307,62 @@ function Inquiries() {
             <Badge tone={i.status === 'new' ? 'warn' : i.status === 'replied' ? 'ok' : ''}>{i.status}</Badge>
           </div>
           <p style={{ margin: '.6rem 0' }}>{i.message}</p>
-          <div className="row small muted">
-            {i.tenant_phone && <a href={`tel:${i.tenant_phone}`}>{i.tenant_phone}</a>}
-            <span>{fmtDateTime(i.created_at)}</span>
+          <div className="row between">
+            <div className="row small muted">
+              {i.tenant_phone && <a href={`tel:${i.tenant_phone}`}>{i.tenant_phone}</a>}
+              <span>{fmtDateTime(i.created_at)}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowTr((cur) => ({ ...cur, [i.id]: !cur[i.id] }))}
+            >
+              <Languages size={14} /> {showTr[i.id] ? 'Hide translation' : 'Translate message'}
+            </button>
           </div>
+          {showTr[i.id] && (
+            <div style={{ marginTop: '.75rem' }}>
+              <TranslatePanel
+                originalText={i.message}
+                contextLabel="tenant inquiry message"
+                title="Translate Tenant Message"
+              />
+            </div>
+          )}
           {i.landlord_reply ? (
             <p className="alert ok" style={{ marginTop: '.6rem' }}>
               Your reply: {i.landlord_reply}
             </p>
           ) : (
             i.status !== 'closed' && (
-              <div className="row" style={{ marginTop: '.6rem', flexWrap: 'nowrap' }}>
-                <input
-                  className="input"
-                  placeholder="Write a reply…"
-                  aria-label="Reply"
-                  value={reply[i.id] ?? ''}
-                  onChange={(e) => setReply({ ...reply, [i.id]: e.target.value })}
+              <div className="stack" style={{ marginTop: '.6rem', gap: '.45rem' }}>
+                <div className="row" style={{ flexWrap: 'nowrap' }}>
+                  <input
+                    className="input"
+                    placeholder="Write a reply…"
+                    aria-label="Reply"
+                    value={reply[i.id] ?? ''}
+                    onChange={(e) => setReply({ ...reply, [i.id]: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={(reply[i.id] ?? '').trim().length < 2}
+                    onClick={() => send.mutate(i.id)}
+                  >
+                    Reply
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => close(i.id)}>
+                    Close
+                  </button>
+                </div>
+                <AudioTranscribeControl
+                  label="Dictate reply"
+                  compact
+                  onTranscript={(txt) =>
+                    setReply((cur) => ({ ...cur, [i.id]: cur[i.id] ? `${cur[i.id]} ${txt}` : txt }))
+                  }
                 />
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={(reply[i.id] ?? '').trim().length < 2}
-                  onClick={() => send.mutate(i.id)}
-                >
-                  Reply
-                </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => close(i.id)}>
-                  Close
-                </button>
               </div>
             )
           )}

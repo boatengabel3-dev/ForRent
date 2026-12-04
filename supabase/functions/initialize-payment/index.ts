@@ -84,14 +84,14 @@ serve(async (req) => {
     body: JSON.stringify(payload),
   })
   const out = await res.json().catch(() => null)
-  if (!res.ok || !out?.status) {
+  if (!res.ok || !out?.status || !out?.data?.authorization_url) {
     await db.from('payments').update({ status: 'failed', gateway_response: out?.message ?? 'initialize failed' }).eq('reference', reference)
     await db.from('payment_errors').insert({ reference, stage: 'initialize', message: out?.message ?? `HTTP ${res.status}` })
-    throw new HttpError(502, 'Could not start checkout. Please try again.')
+    throw new HttpError(502, out?.message || 'Could not start checkout. Please try again.')
   }
   return json({
     authorization_url: out.data.authorization_url,
-    access_code: out.data.access_code,
+    access_code: out.data.access_code ?? undefined,
     reference,
     amount,
     currency: 'GHS',

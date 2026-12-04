@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Compass, Info, LogIn, UserPlus } from 'lucide-react'
 import { Logo, Kente } from '../../components/Common'
-import { GyeNyameSymbol } from '../../components/PaymentBrandMarks'
 import { PWAInstallButton } from '../../components/PWAInstallButton'
 import { useAuth } from '../../context/AuthContext'
 import { MEDIA } from '../../lib/media'
@@ -38,26 +37,6 @@ export default function Welcome() {
         />
       )}
       <div className="welcome-bg-scrim" aria-hidden />
-      <motion.div
-        aria-hidden="true"
-        animate={{ rotateY: [-5, 5, -5], rotateX: [2, -2, 2], scale: [0.98, 1.02, 0.98] }}
-        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-        style={{
-          position: 'absolute',
-          right: 'clamp(1rem, 7vw, 6rem)',
-          top: '50%',
-          marginTop: '-170px',
-          width: 'clamp(220px, 28vw, 340px)',
-          aspectRatio: '736 / 694',
-          color: 'var(--gold)',
-          opacity: 0.11,
-          pointerEvents: 'none',
-          zIndex: 1,
-          transformPerspective: 900,
-        }}
-      >
-        <GyeNyameSymbol style={{ width: '100%', height: '100%' }} />
-      </motion.div>
       <div className="welcome-accent" aria-hidden />
 
       <div className="welcome-overlay">

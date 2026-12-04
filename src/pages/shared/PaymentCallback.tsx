@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, XCircle, Clock } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { verifyPaystackReference } from '../../lib/payments'
 import { Logo, Spinner } from '../../components/Common'
 
 type R = { result: string; status?: string; payment_type?: string; property_id?: string }
@@ -23,18 +23,20 @@ export default function PaymentCallback() {
     if (!session) return
     let stop = false
     const run = async () => {
-      const { data, error } = await supabase.functions.invoke('verify-payment', { body: { reference: ref } })
-      if (stop) return
-      if (error) {
-        return setErr(
+      try {
+        const data = await verifyPaystackReference(ref)
+        if (stop) return
+        setR(data as R)
+        if ((data as R).result === 'pending' && tries.current++ < 6) {
+          setTimeout(run, 4000)
+        } else {
+          qc.invalidateQueries()
+        }
+      } catch {
+        if (stop) return
+        setErr(
           'We could not confirm this payment yet. It will update automatically once Paystack confirms it; check Payment History shortly.',
         )
-      }
-      setR(data as R)
-      if ((data as R).result === 'pending' && tries.current++ < 6) {
-        setTimeout(run, 4000)
-      } else {
-        qc.invalidateQueries()
       }
     }
     run()

@@ -9,6 +9,26 @@ export const FEATURED_CITIES = [
   { city: 'Koforidua', region: 'Eastern' }, { city: 'Ho', region: 'Volta' }, { city: 'Obuasi', region: 'Ashanti' }, { city: 'Tema', region: 'Greater Accra' },
 ]
 
+export const GHANA_LANDMARKS = [
+  { id: 'ug_legon', name: 'University of Ghana, Legon', city: 'Accra', lat: 5.6506, lng: -0.187 },
+  { id: 'accra_mall', name: 'Accra Mall (Tetteh Quarshie)', city: 'Accra', lat: 5.6228, lng: -0.1733 },
+  { id: 'kotoka', name: 'Kotoka International Airport', city: 'Accra', lat: 5.6052, lng: -0.1668 },
+  { id: 'circle', name: 'Kwame Nkrumah Circle', city: 'Accra', lat: 5.5718, lng: -0.2141 },
+  { id: 'madina', name: 'Madina Market', city: 'Accra', lat: 5.6769, lng: -0.1636 },
+  { id: 'knust', name: 'KNUST Campus, Kumasi', city: 'Kumasi', lat: 6.6745, lng: -1.5716 },
+  { id: 'kejetia', name: 'Kejetia / Adum Central, Kumasi', city: 'Kumasi', lat: 6.6975, lng: -1.6224 },
+  { id: 'ucc', name: 'University of Cape Coast', city: 'Cape Coast', lat: 5.1155, lng: -1.2909 },
+  { id: 'takoradi_circle', name: 'Takoradi Market Circle', city: 'Takoradi', lat: 4.8975, lng: -1.7556 },
+  { id: 'sunyani_airport', name: 'Sunyani Airport', city: 'Sunyani', lat: 7.3618, lng: -2.3288 },
+  { id: 'tamale_central', name: 'Tamale Central Market', city: 'Tamale', lat: 9.4034, lng: -0.8424 },
+] as const
+
+export const RENT_PERIODS = [
+  { value: 'month', label: 'Per Month' },
+  { value: 'year', label: 'Per Year' },
+  { value: 'week', label: 'Per Week' },
+] as const
+
 export const PROPERTY_TYPES = [
   { value: 'single_room', label: 'Single room' }, { value: 'chamber_hall', label: 'Chamber and hall' },
   { value: 'chamber_hall_self_contained', label: 'Chamber and hall self-contained' }, { value: 'one_bedroom', label: 'One-bedroom apartment' },

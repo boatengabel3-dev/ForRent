@@ -1,27 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { BedDouble, Bath, ChevronLeft, ChevronRight, Flag, Heart, Lock, MapPin, Phone, ShieldCheck, Home } from 'lucide-react'
+import { BedDouble, Bath, ChevronLeft, ChevronRight, Flag, Heart, MapPin, Phone, ShieldAlert, ShieldCheck, Home } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { errMsg, useSavedIds, useSettings } from '../../lib/hooks'
+import { errMsg, useSavedIds } from '../../lib/hooks'
 import { Badge, Empty, Modal, PropertyDetailSkeleton, Skeleton } from '../../components/Common'
 import { PageMeta } from '../../components/MetadataManager'
-import { ghs, fmtDate } from '../../lib/format'
+import { PropertyDetailMap } from '../../components/PropertyMap'
+import { TranslatePanel } from '../../components/TranslatePanel'
+import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
+import { cleanUtilitiesNote, extractRentPeriod, fmtDate, ghs, ghsCode, rentPeriodUnit } from '../../lib/format'
 import { typeLabel } from '../../lib/constants'
 import { findShowcaseProperty } from '../../lib/media'
 import { useToast } from '../../lib/toast'
-
-const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined
-
-function MapEmbed({ p }: { p: any }) {
-  const has = p.latitude != null && p.longitude != null
-  const q = has ? `${p.latitude},${p.longitude}` : [p.neighbourhood, p.city, 'Ghana'].filter(Boolean).join(', ')
-  const zoom = p.entitled ? 15 : 13
-  const src = MAPS_KEY ? `https://www.google.com/maps/embed/v1/place?key=${MAPS_KEY}&q=${encodeURIComponent(q)}&zoom=${zoom}`
-    : `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=${zoom}&output=embed`
-  return <iframe className="map-frame" title="Property location map" src={src} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-}
 
 export default function PropertyDetails() {
   const { id } = useParams(); const { profile } = useAuth(); const toast = useToast(); const { ids, toggle } = useSavedIds()
@@ -37,12 +29,23 @@ export default function PropertyDetails() {
   const isTenant = profile?.role === 'tenant'; const isOwner = profile?.id && profile.id === p.landlord_id
   const saved = ids.includes(p.id)
   const canOpenContact = Boolean(showcase || p.entitled || !isConfigured)
+  const period = extractRentPeriod(p)
+  const periodUnit = rentPeriodUnit(period)
+  const utilitiesText = cleanUtilitiesNote(p.utilities_note)
+  const fullLocation = [p.neighbourhood, p.district, p.city, p.region].filter(Boolean).join(', ')
+  const translatableBundle = [
+    `Title: ${p.title}`,
+    `Location: ${fullLocation}`,
+    `Rent: ${ghsCode(p.monthly_rent)} / ${periodUnit} · Advance: ${p.advance_months} months · Agency fee: ${p.agency_fee ? ghsCode(p.agency_fee) : 'None'}`,
+    utilitiesText ? `Utilities: ${utilitiesText}` : '',
+    `Description: ${p.description}`,
+  ].filter(Boolean).join('\n\n')
 
   return (
     <div className="container section">
       <PageMeta
         title={`${p.title} – ${p.city} | ForRent`}
-        description={`${typeLabel(p.property_type)} in ${[p.neighbourhood, p.city, p.region].filter(Boolean).join(', ')} for ${ghs(p.monthly_rent)} / month on ForRent.`}
+        description={`${typeLabel(p.property_type)} in ${fullLocation} for ${ghs(p.monthly_rent)} / ${periodUnit} on ForRent.`}
       />
       <div className="detail-layout">
         <div className="stack">
@@ -50,16 +53,16 @@ export default function PropertyDetails() {
             <div className="gallery-main">
               {imgs.length ? <img src={imgs[i]?.image_url} alt={`${p.title}, photo ${i + 1} of ${imgs.length}`} /> : <div className="prop-fallback adinkra"><Home size={56} /></div>}
               {imgs.length > 1 && <>
-                <button className="icon-btn gallery-nav" style={{ left: 10 }} onClick={() => setI((i - 1 + imgs.length) % imgs.length)} aria-label="Previous photo"><ChevronLeft /></button>
-                <button className="icon-btn gallery-nav" style={{ right: 10 }} onClick={() => setI((i + 1) % imgs.length)} aria-label="Next photo"><ChevronRight /></button></>}
+                <button type="button" className="icon-btn gallery-nav" style={{ left: 10 }} onClick={() => setI((i - 1 + imgs.length) % imgs.length)} aria-label="Previous photo"><ChevronLeft /></button>
+                <button type="button" className="icon-btn gallery-nav" style={{ right: 10 }} onClick={() => setI((i + 1) % imgs.length)} aria-label="Next photo"><ChevronRight /></button></>}
             </div>
-            {imgs.length > 1 && <div className="thumbs">{imgs.map((m, n) => <button key={m.id} className={n === i ? 'on' : ''} onClick={() => setI(n)} aria-label={`Show photo ${n + 1}`}><img src={m.image_url} alt="" loading="lazy" /></button>)}</div>}
+            {imgs.length > 1 && <div className="thumbs">{imgs.map((m, n) => <button type="button" key={m.id} className={n === i ? 'on' : ''} onClick={() => setI(n)} aria-label={`Show photo ${n + 1}`}><img src={m.image_url} alt="" loading="lazy" /></button>)}</div>}
           </div>
 
           <div>
             <div className="row">{p.landlord?.verified && <Badge tone="ok"><ShieldCheck size={12} />Verified landlord</Badge>}<Badge tone="gold">{typeLabel(p.property_type)}</Badge><Badge tone={p.availability_status === 'available' ? 'ok' : 'warn'}>{p.availability_status}</Badge>{p.is_seed && <Badge>Sample listing</Badge>}</div>
             <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.6rem)', marginTop: '.6rem' }}>{p.title}</h1>
-            <p className="muted row" style={{ gap: '.3rem' }}><MapPin size={16} />{p.entitled && p.address ? `${p.address}, ` : ''}{[p.neighbourhood, p.district, p.city, p.region].filter(Boolean).join(', ')}</p>
+            <p className="muted row" style={{ gap: '.3rem' }}><MapPin size={16} />{p.entitled && p.address ? `${p.address}, ` : ''}{fullLocation}</p>
           </div>
 
           <div className="facts">
@@ -71,28 +74,44 @@ export default function PropertyDetails() {
           <div className="chips">{[p.water && 'Water', p.electricity && 'Electricity', p.security && 'Security', p.parking && 'Parking', ...(p.facilities ?? [])].filter(Boolean).map((f: string) => <span className="chip" key={f}>{f}</span>)}</div>
           <div><h3>About this property</h3><p style={{ whiteSpace: 'pre-line' }}>{p.description}</p></div>
 
-          <div>
-            <h3>Location</h3>
-            <MapEmbed p={p} />
-          </div>
+          <TranslatePanel
+            originalText={translatableBundle}
+            contextLabel="property listing description and financial terms"
+            title="Speak Your Language — Translate Property Details"
+            preservedSummary={`${ghsCode(p.monthly_rent)} / ${periodUnit}, ${p.bedrooms} bedrooms, ${p.advance_months} mo. advance`}
+          />
+
+          <PropertyDetailMap p={p} />
+
           <div className="card flat row"><div className="logo-mark" style={{ width: 48, height: 48, borderRadius: 14, color: '#D4A84F' }}>{p.landlord?.avatar_url ? <img src={p.landlord.avatar_url} alt="" style={{ borderRadius: 14 }} /> : (p.landlord?.name?.[0] ?? 'L')}</div>
             <div><strong>{p.landlord?.name || 'Landlord'}</strong><div className="small muted">Member since {fmtDate(p.landlord?.member_since)} · {p.landlord?.verified ? 'Identification reviewed by ForRent' : 'Not yet verified'}</div></div></div>
         </div>
 
         <aside className="sticky stack">
           <div className="card">
-            <div className="prop-price" style={{ fontSize: '2rem' }}>{ghs(p.monthly_rent)} <small>/ month</small></div>
+            <div className="prop-price" style={{ fontSize: '2rem' }}>{ghs(p.monthly_rent)} <small>/ {periodUnit}</small></div>
+            <div className="small muted">{ghsCode(p.monthly_rent)} per {periodUnit}</div>
             <div className="stack small" style={{ margin: '1rem 0' }}>
               <div className="row between"><span className="muted">Advance payment</span><b>{p.advance_months} {p.advance_months === 1 ? 'month' : 'months'}</b></div>
               <div className="row between"><span className="muted">Agency fee</span><b>{p.agency_fee ? ghs(p.agency_fee) : 'None'}</b></div>
-              {p.utilities_note && <div><span className="muted">Utilities: </span>{p.utilities_note}</div>}
+              {utilitiesText && <div><span className="muted">Utilities: </span>{utilitiesText}</div>}
             </div>
             {isOwner ? <Link className="btn btn-primary btn-block" to={`/landlord/properties/${p.id}/edit`}>Edit your listing</Link>
-              : canOpenContact ? <button className="btn btn-gold btn-block" onClick={() => setContactOpen(true)}>Contact landlord</button>
+              : canOpenContact ? <button type="button" className="btn btn-gold btn-block" onClick={() => setContactOpen(true)}>Contact landlord</button>
               : <Link className="btn btn-gold btn-block" to="/contact">Enquire via ForRent support</Link>}
             <div className="row" style={{ marginTop: '.8rem' }}>
-              {isTenant && <button className="btn btn-ghost btn-sm" onClick={() => toggle.mutate(p.id)}><Heart size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save'}</button>}
-              <button className="btn btn-ghost btn-sm" onClick={() => (profile && !showcase ? setReportOpen(true) : toast('Thank you for flagging—our team can be reached on the Contact page.'))}><Flag size={16} />Report listing</button>
+              {isTenant && <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggle.mutate(p.id)}><Heart size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save'}</button>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => (profile && !showcase ? setReportOpen(true) : toast('Thank you for flagging—our team can be reached on the Contact page.'))}><Flag size={16} />Report listing</button>
+            </div>
+          </div>
+
+          <div className="safety-notice-card" role="note" aria-label="Ghana renting safety notice">
+            <ShieldAlert size={18} />
+            <div>
+              <strong>Inspect before paying rent</strong>
+              <p className="small muted" style={{ margin: '.2rem 0 0' }}>
+                Never send Mobile Money (MoMo), bank transfers, or cash deposits before visiting the property in person and meeting the landlord or caretaker. ForRent never asks for your MoMo PIN.
+              </p>
             </div>
           </div>
         </aside>
@@ -129,8 +148,18 @@ function ContactModal({ open, onClose, p, isShowcase }: { open: boolean; onClose
           <div className="card flat"><b>{contactInfo.name}</b>
             <div className="row" style={{ marginTop: '.5rem' }}>{contactInfo.phone && <><a className="btn btn-primary btn-sm" href={`tel:${contactInfo.phone}`}><Phone size={14} />{contactInfo.phone}</a><a className="btn btn-ghost btn-sm" href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer">WhatsApp</a></>}</div>
             <div className="small muted" style={{ marginTop: '.5rem' }}>{contactInfo.email}</div></div>
-          <div className="field"><label htmlFor="msg">Send a message through ForRent</label><textarea id="msg" className="input" value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={1000} /></div>
-          <button className="btn btn-gold btn-block" disabled={send.isPending || msg.trim().length < 5} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send message'}</button>
+          <div className="field">
+            <label htmlFor="msg">Send a message through ForRent</label>
+            <textarea id="msg" className="input" value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={1000} />
+            <div style={{ marginTop: '.45rem' }}>
+              <AudioTranscribeControl
+                label="Dictate message"
+                compact
+                onTranscript={(txt) => setMsg((cur) => (cur.trim() ? `${cur.trim()} ${txt}` : txt).slice(0, 1000))}
+              />
+            </div>
+          </div>
+          <button type="button" className="btn btn-gold btn-block" disabled={send.isPending || msg.trim().length < 5} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send message'}</button>
         </div>
       ) : <div className="alert bad">{errMsg(contact.error)}</div>}
     </Modal>
@@ -149,7 +178,8 @@ function ReportModal({ open, onClose, propertyId }: { open: boolean; onClose: ()
       <div className="field"><label htmlFor="rr">Reason</label><select id="rr" className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
         <option value="scam_or_fraud">Looks like a scam or fraud</option><option value="wrong_information">Wrong information</option><option value="already_rented">Already rented</option><option value="inappropriate_content">Inappropriate content</option><option value="duplicate">Duplicate listing</option><option value="other">Something else</option></select></div>
       <div className="field"><label htmlFor="rd">Details (optional)</label><textarea id="rd" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={1000} /></div>
-      <button className="btn btn-primary btn-block" disabled={m.isPending} onClick={() => m.mutate()}>Submit report</button>
+      <button type="button" className="btn btn-primary btn-block" disabled={m.isPending} onClick={() => m.mutate()}>Submit report</button>
     </Modal>
   )
 }
+

@@ -1,22 +1,38 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
+import { List, Map as MapIcon, Mic, Search } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useEntitled } from '../../lib/hooks'
+import { useAccessibility } from '../../context/AccessibilityContext'
+import { apiJson } from '../../lib/aiClient'
+import { haversineKm } from '../../lib/format'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
+import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
+import { ExplorePropertyMap, cityCoordsFor } from '../../components/PropertyMap'
 import { Empty, Pager, PropertyCardSkeleton } from '../../components/Common'
-import { PROPERTY_TYPES, REGIONS } from '../../lib/constants'
+import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
 
 const PAGE = 12
 const clean = (s: string) => s.replace(/[%,()*]/g, ' ').trim()
-const SELECT = 'id,title,property_type,region,city,neighbourhood,monthly_rent,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
+const SELECT =
+  'id,title,property_type,region,city,neighbourhood,monthly_rent,utilities_note,latitude,longitude,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
 
 export default function Explore({ embedded }: { embedded?: boolean }) {
   const { entitled, loading } = useEntitled()
+  const { language } = useAccessibility()
   const [sp, setSp] = useSearchParams()
   const [page, setPage] = useState(0)
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
+  const [landmarkCenter, setLandmarkCenter] = useState<{ name: string; lat: number; lng: number } | null>(null)
+  const [radiusKm, setRadiusKm] = useState<string>('')
+  const [voiceInput, setVoiceInput] = useState('')
+  const [voiceBusy, setVoiceBusy] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
+  const [pendingVoiceFilters, setPendingVoiceFilters] = useState<Record<string, any> | null>(null)
+
   const canFilterAll = entitled || !isConfigured
 
   const g = (k: string) => sp.get(k) ?? ''
@@ -26,6 +42,18 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     setSp(n, { replace: true })
     setPage(0)
   }
+
+  // Sync URL ?landmark=... parameter to Ghanaian landmark coordinates if matched
+  useEffect(() => {
+    const lmParam = g('landmark').trim().toLowerCase()
+    if (!lmParam) return
+    const matched = GHANA_LANDMARKS.find(
+      (l) => l.name.toLowerCase().includes(lmParam) || l.id.toLowerCase().includes(lmParam)
+    )
+    if (matched) {
+      setLandmarkCenter({ name: matched.name, lat: matched.lat, lng: matched.lng })
+    }
+  }, [sp.get('landmark')])
 
   const tick = (k: string) => (
     <label className="check">
@@ -99,15 +127,159 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     [previewSource, sp]
   )
 
-  const rows = isConfigured && entitled ? full.data?.rows ?? [] : previewRows
+  const baseRows = isConfigured && entitled ? full.data?.rows ?? [] : previewRows
+
+  const rows = useMemo(() => {
+    if (!landmarkCenter) return baseRows
+    const maxKm = radiusKm ? Number(radiusKm) : 0
+    return baseRows
+      .map((p: any) => {
+        const hasExact = p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
+        const coords = hasExact ? { lat: Number(p.latitude), lng: Number(p.longitude) } : cityCoordsFor(p.city)
+        const dist = coords ? haversineKm(coords.lat, coords.lng, landmarkCenter.lat, landmarkCenter.lng) : 999
+        return { p, dist }
+      })
+      .filter((x) => !maxKm || x.dist <= maxKm)
+      .sort((a, b) => a.dist - b.dist)
+      .map((x) => x.p)
+  }, [baseRows, landmarkCenter, radiusKm])
+
   const busy = isConfigured && (loading || (entitled ? full.isLoading : previews.isLoading))
+
+  const interpretVoice = async (text = voiceInput) => {
+    const q = text.trim()
+    if (!q) return
+    setVoiceBusy(true)
+    setVoiceError('')
+    try {
+      const res = await apiJson('/api/ai/voice-search', { body: { query: q, language } })
+      setPendingVoiceFilters(res.filters || {})
+    } catch (e: any) {
+      setVoiceError(e?.message || 'Could not interpret voice search right now. Use manual filters below.')
+    } finally {
+      setVoiceBusy(false)
+    }
+  }
+
+  const applyVoiceFilters = () => {
+    if (!pendingVoiceFilters) return
+    const next = new URLSearchParams()
+    if (pendingVoiceFilters.city) next.set('city', String(pendingVoiceFilters.city))
+    if (pendingVoiceFilters.region) next.set('region', String(pendingVoiceFilters.region))
+    if (pendingVoiceFilters.neighbourhood) next.set('area', String(pendingVoiceFilters.neighbourhood))
+    if (pendingVoiceFilters.landmarkQuery) next.set('landmark', String(pendingVoiceFilters.landmarkQuery))
+    if (pendingVoiceFilters.property_type) next.set('type', String(pendingVoiceFilters.property_type))
+    if (pendingVoiceFilters.beds) next.set('beds', String(pendingVoiceFilters.beds))
+    if (pendingVoiceFilters.baths) next.set('baths', String(pendingVoiceFilters.baths))
+    if (pendingVoiceFilters.min) next.set('min', String(pendingVoiceFilters.min))
+    if (pendingVoiceFilters.max) next.set('max', String(pendingVoiceFilters.max))
+    if (pendingVoiceFilters.parking) next.set('parking', '1')
+    if (pendingVoiceFilters.water) next.set('water', '1')
+    if (pendingVoiceFilters.electricity) next.set('electricity', '1')
+    if (pendingVoiceFilters.security) next.set('security', '1')
+    setSp(next, { replace: true })
+    setPage(0)
+    setPendingVoiceFilters(null)
+  }
+
+  const resetAllFilters = () => {
+    setSp({})
+    setLandmarkCenter(null)
+    setRadiusKm('')
+    setPendingVoiceFilters(null)
+    setPage(0)
+  }
 
   const body = (
     <>
-      <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.6rem)' }}>{embedded ? 'Find a house' : 'Explore properties'}</h1>
-      <p className="muted" style={{ marginBottom: '1rem' }}>
-        Browse and filter reviewed rental homes across Ghana.
-      </p>
+      <div className="row between" style={{ marginBottom: '1rem' }}>
+        <div>
+          <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.6rem)', marginBottom: '.2rem' }}>
+            {embedded ? 'Find a house' : 'Explore properties'}
+          </h1>
+          <p className="muted" style={{ margin: 0 }}>
+            Browse, speak, and filter reviewed rental homes across Ghana.
+          </p>
+        </div>
+        <div className="row" role="group" aria-label="Switch result layout">
+          <button
+            type="button"
+            className={`btn btn-sm ${viewMode === 'list' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setViewMode('list')}
+            aria-pressed={viewMode === 'list'}
+          >
+            <List size={15} /> List view
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${viewMode === 'map' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setViewMode('map')}
+            aria-pressed={viewMode === 'map'}
+          >
+            <MapIcon size={15} /> Map view
+          </button>
+        </div>
+      </div>
+
+      {/* Find a Home by Voice */}
+      <div className="voice-search-bar" style={{ marginBottom: '1rem' }}>
+        <div className="voice-search-input-row">
+          <Mic size={18} color="var(--gold-2)" aria-hidden="true" />
+          <input
+            className="input"
+            placeholder="Find a Home by Voice: e.g. 2-bedroom apartment near Legon under 2,500 cedis"
+            aria-label="Find a home by voice or natural phrase"
+            value={voiceInput}
+            onChange={(e) => setVoiceInput(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={voiceBusy || !voiceInput.trim()}
+            onClick={() => void interpretVoice(voiceInput)}
+          >
+            <Search size={14} /> {voiceBusy ? 'Extracting…' : 'Interpret'}
+          </button>
+        </div>
+
+        <AudioTranscribeControl
+          label="Speak search request"
+          compact
+          onTranscript={(txt) => {
+            setVoiceInput(txt)
+            void interpretVoice(txt)
+          }}
+        />
+
+        {voiceError && <div className="alert bad">{voiceError}</div>}
+
+        {pendingVoiceFilters && (
+          <div className="alert ok stack" style={{ gap: '.45rem' }}>
+            <div className="row between">
+              <strong>Confirm voice filters before searching</strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPendingVoiceFilters(null)}>
+                Dismiss
+              </button>
+            </div>
+            {pendingVoiceFilters.explanation && <span className="small">{pendingVoiceFilters.explanation}</span>}
+            <div className="chips">
+              {pendingVoiceFilters.city && <span className="chip">City: {pendingVoiceFilters.city}</span>}
+              {pendingVoiceFilters.neighbourhood && <span className="chip">Area: {pendingVoiceFilters.neighbourhood}</span>}
+              {pendingVoiceFilters.landmarkQuery && <span className="chip">Near: {pendingVoiceFilters.landmarkQuery}</span>}
+              {pendingVoiceFilters.property_type && (
+                <span className="chip">Type: {typeLabel(pendingVoiceFilters.property_type)}</span>
+              )}
+              {pendingVoiceFilters.beds ? <span className="chip">{pendingVoiceFilters.beds}+ beds</span> : null}
+              {pendingVoiceFilters.max ? (
+                <span className="chip">Max GH₵{Number(pendingVoiceFilters.max).toLocaleString()}</span>
+              ) : null}
+            </div>
+            <button type="button" className="btn btn-gold btn-sm" style={{ justifySelf: 'start' }} onClick={applyVoiceFilters}>
+              Apply filters
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="filters glass" role="search" aria-label="Filter properties">
         <input className="input" placeholder="City or town" value={g('city')} onChange={(e) => set('city', e.target.value)} aria-label="City" />
@@ -137,16 +309,58 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
           <option value="semi_furnished">Semi-furnished</option>
           <option value="furnished">Furnished</option>
         </select>
+        <select
+          className="input"
+          aria-label="Near Ghanaian landmark"
+          value={landmarkCenter?.name || ''}
+          onChange={(e) => {
+            const lm = GHANA_LANDMARKS.find((x) => x.name === e.target.value)
+            setLandmarkCenter(lm ? { name: lm.name, lat: lm.lat, lng: lm.lng } : null)
+          }}
+        >
+          <option value="">Any Ghanaian landmark</option>
+          {GHANA_LANDMARKS.map((lm) => (
+            <option key={lm.id} value={lm.name}>
+              Near {lm.name}
+            </option>
+          ))}
+        </select>
+        {landmarkCenter && (
+          <select
+            className="input"
+            aria-label="Maximum distance from landmark"
+            value={radiusKm}
+            onChange={(e) => setRadiusKm(e.target.value)}
+          >
+            <option value="">Any distance</option>
+            <option value="5">Within 5 km</option>
+            <option value="10">Within 10 km</option>
+            <option value="20">Within 20 km</option>
+          </select>
+        )}
         {tick('parking')}{tick('water')}{tick('electricity')}{tick('security')}{tick('avail')}
-        <button className="btn btn-ghost btn-sm" onClick={() => { setSp({}); setPage(0) }}>Clear filters</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={resetAllFilters}>
+          Clear filters
+        </button>
       </div>
+
       <div style={{ marginTop: '1.5rem' }}>
+        {viewMode === 'map' && !busy && (
+          <div style={{ marginBottom: '1.5rem' }}>
+            <ExplorePropertyMap
+              properties={rows}
+              landmarkCenter={landmarkCenter}
+              onLandmarkChange={setLandmarkCenter}
+            />
+          </div>
+        )}
+
         <AnimatePresence mode="wait">
           {busy ? (
             <PropertyCardSkeleton key="explore-skel" count={6} />
           ) : rows.length ? (
             <motion.div
-              key={`explore-grid-${page}-${sp.toString()}`}
+              key={`explore-grid-${page}-${sp.toString()}-${landmarkCenter?.name || ''}-${radiusKm}`}
               className="grid cards"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -162,14 +376,22 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
-              <Empty title="No properties match these filters"><p>Try a wider budget or another city.</p></Empty>
+              <Empty title="No properties match these filters">
+                <p>No active listings currently match that exact combination. Broaden your budget, area, or radius.</p>
+                <button type="button" className="btn btn-primary btn-sm" onClick={resetAllFilters}>
+                  Broaden search (reset all filters)
+                </button>
+              </Empty>
             </motion.div>
           )}
         </AnimatePresence>
-        {isConfigured && entitled && (full.data?.count ?? 0) > PAGE && <Pager page={page} setPage={setPage} total={full.data!.count} size={PAGE} />}
+        {isConfigured && entitled && (full.data?.count ?? 0) > PAGE && (
+          <Pager page={page} setPage={setPage} total={full.data!.count} size={PAGE} />
+        )}
         {full.isError && <div className="alert bad">Could not load properties. Please try again.</div>}
       </div>
     </>
   )
   return embedded ? body : <div className="container section">{body}</div>
 }
+

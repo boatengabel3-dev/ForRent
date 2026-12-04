@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext'
 import { Badge, Empty, TableSkeleton } from '../../components/Common'
 import { fmtDateTime, ghs } from '../../lib/format'
 import { statusTone } from '../../lib/constants'
+import { verifyPaystackReference } from '../../lib/payments'
+import { errMsg } from '../../lib/hooks'
 import { useToast } from '../../lib/toast'
 import type { Payment } from '../../lib/types'
 
@@ -11,9 +13,13 @@ export default function PaymentHistory() {
   const { profile } = useAuth(); const qc = useQueryClient(); const toast = useToast()
   const q = useQuery({ queryKey: ['my-payments', profile?.id], queryFn: async () => ((await supabase.from('payments').select('*').order('created_at', { ascending: false })).data ?? []) as Payment[] })
   const recheck = async (reference: string) => {
-    const { data, error } = await supabase.functions.invoke('verify-payment', { body: { reference } })
-    if (error) return toast('Could not re-check right now.', 'bad')
-    toast(data?.status === 'successful' ? 'Payment confirmed.' : `Status: ${data?.status ?? 'pending'}`, data?.status === 'successful' ? 'ok' : ''); qc.invalidateQueries()
+    try {
+      const data = await verifyPaystackReference(reference)
+      toast(data?.status === 'successful' ? 'Payment confirmed.' : `Status: ${data?.status ?? 'pending'}`, data?.status === 'successful' ? 'ok' : '')
+      qc.invalidateQueries()
+    } catch (e) {
+      toast(errMsg(e), 'bad')
+    }
   }
   if (q.isLoading) return <TableSkeleton rows={5} cols={5} />
   if (!q.data?.length) return <Empty title="No payments yet"><p>Your payments will be listed here with their Paystack references.</p></Empty>

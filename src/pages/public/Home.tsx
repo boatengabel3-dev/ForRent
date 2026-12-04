@@ -2,16 +2,20 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Search, ShieldCheck, Lock, Eye, Flag, LifeBuoy, ArrowRight } from 'lucide-react'
+import { Search, ShieldCheck, Lock, Eye, Flag, LifeBuoy, ArrowRight, Mic } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard } from '../../components/PropertyCard'
 import { Tilt3DCard } from '../../components/Motion3D'
+import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
+import { useAccessibility } from '../../context/AccessibilityContext'
+import { apiJson } from '../../lib/aiClient'
 import {
   FEATURED_CITIES,
   PROPERTY_TYPES,
   TENANT_FEE_FALLBACK,
   LANDLORD_FEE_FALLBACK,
+  typeLabel,
 } from '../../lib/constants'
 import { ghs } from '../../lib/format'
 import { useSettings } from '../../lib/hooks'
@@ -25,7 +29,12 @@ const item = {
 
 export default function Home() {
   const nav = useNavigate()
+  const { language } = useAccessibility()
   const [f, setF] = useState({ city: '', type: '', max: '', beds: '' })
+  const [voiceText, setVoiceText] = useState('')
+  const [voiceBusy, setVoiceBusy] = useState(false)
+  const [voiceErr, setVoiceErr] = useState('')
+  const [extracted, setExtracted] = useState<Record<string, any> | null>(null)
   const settings = useSettings()
   const tFee = Number(settings.data?.tenant_fee_pesewas ?? TENANT_FEE_FALLBACK)
   const lFee = Number(settings.data?.landlord_fee_pesewas ?? LANDLORD_FEE_FALLBACK)
@@ -67,6 +76,35 @@ export default function Home() {
     const p = new URLSearchParams()
     Object.entries(f).forEach(([k, v]) => v && p.set(k, v))
     nav(`/explore?${p}`)
+  }
+
+  const runVoiceSearch = async (queryText = voiceText) => {
+    const q = queryText.trim()
+    if (!q) return
+    setVoiceBusy(true)
+    setVoiceErr('')
+    try {
+      const res = await apiJson('/api/ai/voice-search', { body: { query: q, language } })
+      setExtracted(res.filters || {})
+    } catch (e: any) {
+      setVoiceErr(e?.message || 'Could not understand your search right now. Use the filters above.')
+    } finally {
+      setVoiceBusy(false)
+    }
+  }
+
+  const applyExtracted = () => {
+    if (!extracted) return
+    const p = new URLSearchParams()
+    if (extracted.city) p.set('city', String(extracted.city))
+    if (extracted.region) p.set('region', String(extracted.region))
+    if (extracted.neighbourhood) p.set('area', String(extracted.neighbourhood))
+    if (extracted.landmarkQuery) p.set('landmark', String(extracted.landmarkQuery))
+    if (extracted.property_type) p.set('type', String(extracted.property_type))
+    if (extracted.beds) p.set('beds', String(extracted.beds))
+    if (extracted.max) p.set('max', String(extracted.max))
+    if (extracted.min) p.set('min', String(extracted.min))
+    nav(`/explore?${p.toString()}`)
   }
 
   const S = stats.data
@@ -199,7 +237,72 @@ export default function Home() {
       </section>
       <Kente thick />
 
-      <section className="section container">
+      <section className="section container" style={{ paddingBottom: '1rem' }}>
+        <div className="voice-search-bar">
+          <div>
+            <strong style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '1.05rem', color: 'var(--ink-heading)' }}>
+              <Mic size={18} color="var(--gold-2)" />
+              Find a Home by Voice
+            </strong>
+            <p className="small muted" style={{ margin: '.15rem 0 0' }}>
+              Speak or type naturally in English or Ghanaian phrasing (e.g. “2-bedroom apartment in East Legon under 2,500 cedis”).
+            </p>
+          </div>
+
+          <div className="voice-search-input-row">
+            <input
+              className="input"
+              placeholder="Say or type: Chamber and hall in Adenta under 1,200 cedis..."
+              aria-label="Natural language property search"
+              value={voiceText}
+              onChange={(e) => setVoiceText(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={voiceBusy || !voiceText.trim()}
+              onClick={() => void runVoiceSearch(voiceText)}
+            >
+              <Search size={15} /> {voiceBusy ? 'Finding…' : 'Understand search'}
+            </button>
+          </div>
+
+          <AudioTranscribeControl
+            label="Speak search request"
+            onTranscript={(txt) => {
+              setVoiceText(txt)
+              void runVoiceSearch(txt)
+            }}
+          />
+
+          {voiceErr && <div className="alert bad">{voiceErr}</div>}
+
+          {extracted && (
+            <div className="alert ok stack" style={{ gap: '.5rem' }}>
+              <div className="row between">
+                <strong>Review filters before searching</strong>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExtracted(null)}>
+                  Clear
+                </button>
+              </div>
+              {extracted.explanation && <span className="small">{extracted.explanation}</span>}
+              <div className="chips">
+                {extracted.city && <span className="chip">City: {extracted.city}</span>}
+                {extracted.neighbourhood && <span className="chip">Area: {extracted.neighbourhood}</span>}
+                {extracted.landmarkQuery && <span className="chip">Landmark: {extracted.landmarkQuery}</span>}
+                {extracted.property_type && <span className="chip">Type: {typeLabel(extracted.property_type)}</span>}
+                {extracted.beds ? <span className="chip">{extracted.beds}+ beds</span> : null}
+                {extracted.max ? <span className="chip">Max: GH₵{Number(extracted.max).toLocaleString()}</span> : null}
+              </div>
+              <button type="button" className="btn btn-gold btn-sm" style={{ justifySelf: 'start' }} onClick={applyExtracted}>
+                Confirm & view matching homes
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="section container" style={{ paddingTop: '2rem' }}>
         <div className="row between" style={{ marginBottom: '1.5rem' }}>
           <div>
             <h2>Featured properties</h2>
@@ -327,8 +430,8 @@ export default function Home() {
               ],
               [
                 Lock,
-                'Secure payments',
-                'Payments run through Paystack with card or mobile money. We confirm every payment with Paystack before unlocking anything.',
+                'Secure Paystack payments',
+                'Platform access fees run through Paystack with Mobile Money or card. Never pay rent or deposit before viewing a property in person, and never share your MoMo PIN.',
               ],
               [
                 Eye,

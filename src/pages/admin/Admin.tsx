@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Activity,
   ArrowRight,
   BadgeCheck,
   Building2,
@@ -11,17 +12,22 @@ import {
   Download,
   Flag,
   Home,
+  Languages,
   Mail,
   MessageSquare,
+  Mic,
   RefreshCw,
   ScrollText,
   Settings,
   ShieldAlert,
+  Sparkles,
   UserCheck,
   Users as UsersIcon,
   Wallet,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { getSupabaseHostLabel } from '../../lib/adminAccess'
+import { apiJson } from '../../lib/aiClient'
 import { Badge, DashboardCardSkeleton, Empty, Kpi, KpiSkeleton, Modal, Pager, TableSkeleton } from '../../components/Common'
 import { BarChart, HBars, LineChart } from '../../components/Charts'
 import { csv, download, fmtDate, fmtDateTime, ghs } from '../../lib/format'
@@ -146,6 +152,7 @@ function Overview() {
     qc.invalidateQueries({ queryKey: ['admin-kpis'] })
     qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
     qc.invalidateQueries({ queryKey: ['admin-analytics'] })
+    qc.invalidateQueries({ queryKey: ['admin-ai-metrics'] })
   }
 
   const loadingAll = k.isLoading
@@ -230,7 +237,15 @@ function Overview() {
       {/* Toolbar & Refresh */}
       <div className="row between">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.35rem' }}>ForRent Website Overview</h2>
+          <div className="row" style={{ gap: '.55rem', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: '1.35rem' }}>ForRent Website Overview</h2>
+            {getSupabaseHostLabel() && (
+              <span className="admin-supabase-pill" title={`Connected to ${getSupabaseHostLabel()}`}>
+                <BadgeCheck size={13} />
+                Supabase Live · {getSupabaseHostLabel()}
+              </span>
+            )}
+          </div>
           <p className="small muted" style={{ margin: '.15rem 0 0' }}>
             Live snapshot across accounts, active Paystack access passes, listings, inquiries, moderation, and revenue.
           </p>
@@ -240,6 +255,7 @@ function Overview() {
           Refresh snapshot
         </button>
       </div>
+      {k.isError && <div className="alert bad">{errMsg(k.error)}</div>}
 
       {/* Quick Command Cards */}
       <div className="admin-quick-grid">
@@ -427,6 +443,9 @@ function Overview() {
 
       {/* Website Trends & Revenue Analytics */}
       <Analytics />
+
+      {/* Real-time AI, Voice, Translation & Grounding Metrics */}
+      <AiMetricsPanel />
 
       {/* Live Website Activity Panels */}
       <div className="grid g2" style={{ alignItems: 'start' }}>
@@ -616,6 +635,187 @@ function Overview() {
   )
 }
 
+/* ---------------- AI, Voice & Translation Usage Metrics ---------------- */
+function AiMetricsPanel() {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [userRole, setUserRole] = useState('')
+  const [feature, setFeature] = useState('')
+  const [status, setStatus] = useState('')
+
+  const qs = useMemo(() => {
+    const p = new URLSearchParams()
+    if (from) p.set('from', new Date(`${from}T00:00:00`).toISOString())
+    if (to) p.set('to', new Date(`${to}T23:59:59`).toISOString())
+    if (userRole) p.set('userRole', userRole)
+    if (feature) p.set('feature', feature)
+    if (status) p.set('status', status)
+    return p.toString()
+  }, [from, to, userRole, feature, status])
+
+  const q = useQuery({
+    queryKey: ['admin-ai-metrics', qs],
+    queryFn: () =>
+      apiJson<{
+        total: number
+        avgLatencyMs: number
+        byFeature: Record<string, number>
+        byStatus: Record<string, number>
+        byLanguage: Record<string, number>
+        byRole: Record<string, number>
+        recent: Array<{
+          id: string
+          feature: string
+          status: string
+          userRole: string
+          language: string
+          latencyMs?: number
+          createdAt: string
+          detail?: string
+        }>
+      }>(`/api/admin/ai-metrics${qs ? `?${qs}` : ''}`),
+  })
+
+  const d = q.data
+  const translationsCount = (d?.byFeature.live_translate ?? 0) + (d?.byFeature.text_translate ?? 0)
+  const groundingCount = (d?.byFeature.search_grounding ?? 0) + (d?.byFeature.maps_grounding ?? 0)
+
+  return (
+    <section className="card stack">
+      <div className="admin-panel-head">
+        <h3>
+          <Sparkles size={17} color="var(--ink-accent)" />
+          AI, Voice & Ghanaian Language Activity
+        </h3>
+        <span className="small muted">Server-recorded usage (zero mock data)</span>
+      </div>
+
+      <div className="admin-ai-filters" role="search" aria-label="Filter AI usage metrics">
+        <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="AI metrics from date" />
+        <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="AI metrics to date" />
+        <select className="input" value={userRole} onChange={(e) => setUserRole(e.target.value)} aria-label="Filter by user role">
+          <option value="">All roles</option>
+          <option value="tenant">Tenant</option>
+          <option value="landlord">Landlord</option>
+          <option value="guest">Guest</option>
+          <option value="admin">Admin</option>
+        </select>
+        <select className="input" value={feature} onChange={(e) => setFeature(e.target.value)} aria-label="Filter by AI feature">
+          <option value="">All AI features</option>
+          <option value="voice_assistant">Voice Assistant</option>
+          <option value="live_translate">Live Speech Translation</option>
+          <option value="text_translate">Text Translation</option>
+          <option value="audio_transcribe">Audio Transcription</option>
+          <option value="voice_search">Voice Search</option>
+          <option value="listing_draft">Landlord Voice Draft</option>
+          <option value="search_grounding">Google Search Grounding</option>
+          <option value="maps_grounding">Google Maps Grounding</option>
+        </select>
+        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="success">Success</option>
+          <option value="fallback">Fallback</option>
+          <option value="error">Error</option>
+        </select>
+        {(from || to || userRole || feature || status) && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setFrom('')
+              setTo('')
+              setUserRole('')
+              setFeature('')
+              setStatus('')
+            }}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
+      {q.isLoading ? (
+        <KpiSkeleton count={5} />
+      ) : q.isError ? (
+        <div className="alert bad">{errMsg(q.error)}</div>
+      ) : d ? (
+        <>
+          <div className="kpis">
+            <Kpi label="Total AI events" value={d.total} icon={<Activity size={14} />} />
+            <Kpi label="Voice assistant" value={d.byFeature.voice_assistant ?? 0} icon={<Mic size={14} />} />
+            <Kpi label="Translations (Live + Text)" value={translationsCount} icon={<Languages size={14} />} />
+            <Kpi label="Audio transcriptions" value={d.byFeature.audio_transcribe ?? 0} />
+            <Kpi label="Search & Maps grounding" value={groundingCount} icon={<Sparkles size={14} />} />
+            <Kpi label="Avg response latency" value={`${d.avgLatencyMs} ms`} />
+          </div>
+
+          <div className="grid g2">
+            <div className="chart">
+              <h3>Usage by feature</h3>
+              <HBars
+                data={Object.entries(d.byFeature).map(([k, v]) => ({
+                  label: k.replaceAll('_', ' '),
+                  value: v,
+                }))}
+              />
+            </div>
+            <div className="chart">
+              <h3>Usage by language</h3>
+              {Object.keys(d.byLanguage).length ? (
+                <HBars
+                  data={Object.entries(d.byLanguage).map(([k, v]) => ({
+                    label: k.toUpperCase(),
+                    value: v,
+                  }))}
+                />
+              ) : (
+                <p className="small muted">No language events recorded for the selected filters yet.</p>
+              )}
+            </div>
+          </div>
+
+          {d.recent.length > 0 ? (
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Feature</th>
+                    <th>Role</th>
+                    <th>Lang</th>
+                    <th>Status</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.recent.slice(0, 12).map((e) => (
+                    <tr key={e.id}>
+                      <td className="small">{fmtDateTime(e.createdAt)}</td>
+                      <td><b>{e.feature.replaceAll('_', ' ')}</b></td>
+                      <td>{e.userRole}</td>
+                      <td>{e.language.toUpperCase()}</td>
+                      <td>
+                        <Badge tone={e.status === 'success' ? 'ok' : e.status === 'fallback' ? 'warn' : 'bad'}>
+                          {e.status}
+                        </Badge>
+                      </td>
+                      <td className="small">{e.latencyMs !== undefined ? `${e.latencyMs} ms` : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              No AI, voice, or translation interactions recorded for these filters yet. Real interactions will populate automatically.
+            </p>
+          )}
+        </>
+      ) : null}
+    </section>
+  )
+}
+
 /* ---------------- Analytics with date filters ---------------- */
 const iso = (d: Date) => d.toISOString()
 function Analytics({ full }: { full?: boolean }) {
@@ -678,7 +878,7 @@ function UsersPage({ role }: { role?: 'tenant' | 'landlord' }) {
     const lp = ids.length ? (await supabase.from('landlord_profiles').select('*').in('landlord_id', ids)).data ?? [] : []
     return { rows: (data ?? []).map((u: any) => ({ ...u, lp: lp.find((l: any) => l.landlord_id === u.id) })), count: count ?? 0 }
   } })
-  const setStatus = useMutation({ mutationFn: (v: { id: string; status: string }) => rpc('admin_set_account_status', { p_user: v.id, p_status: v.status }), onSuccess: () => { toast('Account updated.', 'ok'); qc.invalidateQueries({ queryKey: ['admin-users'] }) }, onError: rpcErr(toast) })
+  const setStatus = useMutation({ mutationFn: (v: { id: string; status: string }) => rpc('admin_set_account_status', { p_user: v.id, p_status: v.status }), onSuccess: () => { toast('Account updated.', 'ok'); qc.invalidateQueries({ queryKey: ['admin-users'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }); qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] }) }, onError: rpcErr(toast) })
   return (<>
     <div className="toolbar"><input className="input" placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} aria-label="Search users" />
       {!role && <select className="input" value={rf} onChange={(e) => { setRf(e.target.value); setPage(0) }} aria-label="Role"><option value="">All roles</option><option value="tenant">Tenants</option><option value="landlord">Landlords</option><option value="admin">Admins</option></select>}</div>
@@ -696,7 +896,7 @@ function UserModal({ u, onClose }: { u: any; onClose: () => void }) {
   const qc = useQueryClient(); const toast = useToast()
   const pays = useQuery({ queryKey: ['admin-user-pays', u.id], queryFn: async () => (await supabase.from('payments').select('*').eq('user_id', u.id).order('created_at', { ascending: false })).data ?? [] })
   const lp = useQuery({ queryKey: ['admin-lp', u.id], enabled: u.role === 'landlord', queryFn: async () => ((await supabase.from('landlord_profiles').select('*').eq('landlord_id', u.id).maybeSingle()).data ?? null) as any })
-  const verify = useMutation({ mutationFn: (status: string) => rpc('admin_set_landlord_verification', { p_user: u.id, p_status: status }), onSuccess: () => { toast('Verification updated.', 'ok'); lp.refetch(); qc.invalidateQueries({ queryKey: ['admin-users'] }) }, onError: rpcErr(toast) })
+  const verify = useMutation({ mutationFn: (status: string) => rpc('admin_set_landlord_verification', { p_user: u.id, p_status: status }), onSuccess: () => { toast('Verification updated.', 'ok'); lp.refetch(); qc.invalidateQueries({ queryKey: ['admin-users'] }); qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }) }, onError: rpcErr(toast) })
   const openDoc = async () => { const { data, error } = await supabase.storage.from('verification-documents').createSignedUrl(lp.data.id_document_path, 120); error ? toast(error.message, 'bad') : window.open(data.signedUrl, '_blank', 'noopener') }
   return (
     <Modal open onClose={onClose} title={u.full_name || u.email}>
@@ -719,7 +919,7 @@ function PropertiesPage({ approvals }: { approvals?: boolean }) {
     const { data, count, error } = await b; if (error) throw error; return { rows: data ?? [], count: count ?? 0 }
   } })
   const run = useMutation({ mutationFn: (v: { id: string; decision: string; note?: string }) => rpc('admin_review_property', { p_id: v.id, p_decision: v.decision, p_note: v.note ?? null }),
-    onSuccess: () => { toast('Done.', 'ok'); setAct(null); setNote(''); qc.invalidateQueries({ queryKey: ['admin-props'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }) }, onError: rpcErr(toast) })
+    onSuccess: () => { toast('Saved to Supabase.', 'ok'); setAct(null); setNote(''); qc.invalidateQueries({ queryKey: ['admin-props'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }); qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] }); qc.invalidateQueries({ queryKey: ['properties'] }); qc.invalidateQueries({ queryKey: ['property'] }) }, onError: rpcErr(toast) })
   const needsNote = (d: string) => ['reject', 'request_changes', 'remove'].includes(d)
   const go = (id: string, decision: string, title: string) => (needsNote(decision) ? setAct({ id, decision, title }) : run.mutate({ id, decision }))
   return (<>
@@ -730,8 +930,9 @@ function PropertiesPage({ approvals }: { approvals?: boolean }) {
         {q.data.rows.map((p: any) => (<tr key={p.id}><td><b>{p.title}</b><div className="small muted">{typeLabel(p.property_type)} · {p.city}, {p.region}{p.is_seed && ' · sample'}</div></td><td className="small">{p.profiles?.full_name}<div className="muted">{p.profiles?.email}</div></td><td>{ghs(p.monthly_rent)}</td>
           <td><Badge tone={statusTone(p.listing_status)}>{LISTING_STATUS_LABEL[p.listing_status]}</Badge>{!p.listing_paid && <div className="small muted">unpaid</div>}</td><td>{p.property_images?.[0]?.count ?? 0}</td>
           <td><div className="row"><Link className="btn btn-ghost btn-sm" to={`/properties/${p.id}`}>Review</Link>
-            {p.listing_status === 'pending_approval' && <><button className="btn btn-primary btn-sm" onClick={() => go(p.id, 'approve', p.title)}>Approve</button><button className="btn btn-ghost btn-sm" onClick={() => go(p.id, 'request_changes', p.title)}>Request changes</button><button className="btn btn-danger btn-sm" onClick={() => go(p.id, 'reject', p.title)}>Reject</button></>}
-            {p.listing_status === 'published' && <><button className="btn btn-ghost btn-sm" onClick={() => go(p.id, 'mark_unavailable', p.title)}>Mark unavailable</button><button className="btn btn-danger btn-sm" onClick={() => go(p.id, 'remove', p.title)}>Remove</button></>}</div></td></tr>))}</tbody></table></div>
+            {['pending_approval', 'changes_requested', 'rejected'].includes(p.listing_status) && p.listing_paid && <button className="btn btn-primary btn-sm" disabled={run.isPending} onClick={() => go(p.id, 'approve', p.title)}>Approve</button>}
+            {p.listing_status === 'pending_approval' && <><button className="btn btn-ghost btn-sm" disabled={run.isPending} onClick={() => go(p.id, 'request_changes', p.title)}>Request changes</button><button className="btn btn-danger btn-sm" disabled={run.isPending} onClick={() => go(p.id, 'reject', p.title)}>Reject</button></>}
+            {p.listing_status === 'published' && <><button className="btn btn-ghost btn-sm" disabled={run.isPending} onClick={() => go(p.id, 'mark_unavailable', p.title)}>Mark unavailable</button><button className="btn btn-danger btn-sm" disabled={run.isPending} onClick={() => go(p.id, 'remove', p.title)}>Remove</button></>}</div></td></tr>))}</tbody></table></div>
       <Pager page={page} setPage={setPage} total={q.data.count} size={20} /></>)}
     <Modal open={!!act} onClose={() => setAct(null)} title={act ? `${act.decision.replace('_', ' ')}: ${act.title}` : ''}>
       <div className="field"><label htmlFor="an">Note to the landlord</label><textarea id="an" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
@@ -774,7 +975,7 @@ function PaymentsPage() {
 function ReportsPage() {
   const qc = useQueryClient(); const toast = useToast(); const [filter, setFilter] = useState('open'); const [notes, setNotes] = useState<Record<string, string>>({})
   const q = useQuery({ queryKey: ['admin-reports', filter], queryFn: async () => { let b = supabase.from('property_reports').select('*, properties(id,title), profiles:reporter_id(email)').order('created_at', { ascending: false }); if (filter) b = b.eq('status', filter); return (await b).data ?? [] } })
-  const m = useMutation({ mutationFn: (v: { id: string; status: string }) => rpc('admin_resolve_report', { p_id: v.id, p_status: v.status, p_note: notes[v.id] ?? null }), onSuccess: () => { toast('Report updated.', 'ok'); qc.invalidateQueries({ queryKey: ['admin-reports'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }) }, onError: rpcErr(toast) })
+  const m = useMutation({ mutationFn: (v: { id: string; status: string }) => rpc('admin_resolve_report', { p_id: v.id, p_status: v.status, p_note: notes[v.id] ?? null }), onSuccess: () => { toast('Report updated.', 'ok'); qc.invalidateQueries({ queryKey: ['admin-reports'] }); qc.invalidateQueries({ queryKey: ['admin-kpis'] }); qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] }) }, onError: rpcErr(toast) })
   return (<>
     <div className="toolbar"><select className="input" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter"><option value="open">Open</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="">All</option></select></div>
     {q.isLoading ? <TableSkeleton rows={4} cols={3} /> : !q.data?.length ? <Empty title="No reports" /> : <div className="stack">{q.data.map((r: any) => (
@@ -789,7 +990,13 @@ function Announcements() {
   const toast = useToast(); const qc = useQueryClient(); const [t, setT] = useState(''); const [m, setM] = useState(''); const [aud, setAud] = useState('all')
   const send = useMutation({ mutationFn: () => rpc('admin_broadcast', { p_title: t, p_message: m, p_audience: aud }), onSuccess: (n) => { toast(`Sent to ${n} users.`, 'ok'); setT(''); setM('') }, onError: rpcErr(toast) })
   const msgs = useQuery({ queryKey: ['admin-contact'], queryFn: async () => (await supabase.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(50)).data ?? [] })
-  const handled = async (id: string) => { await supabase.from('contact_messages').update({ status: 'handled' }).eq('id', id); qc.invalidateQueries({ queryKey: ['admin-contact'] }) }
+  const handled = async (id: string) => {
+    const { error } = await supabase.from('contact_messages').update({ status: 'handled' }).eq('id', id)
+    if (error) { toast(error.message, 'bad'); return }
+    toast('Message marked handled.', 'ok')
+    qc.invalidateQueries({ queryKey: ['admin-contact'] })
+    qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
+  }
   return (<div className="grid g2" style={{ alignItems: 'start' }}>
     <div className="card"><h3>Send an announcement</h3>
       <div className="field"><label htmlFor="at">Audience</label><select id="at" className="input" value={aud} onChange={(e) => setAud(e.target.value)}><option value="all">Everyone</option><option value="tenant">Tenants</option><option value="landlord">Landlords</option></select></div>
@@ -824,7 +1031,20 @@ function SettingsPage() {
   if (q.isLoading) return <TableSkeleton rows={6} cols={2} />
   const get = (k: string, scale = 1) => v[k] ?? String((q.data?.[k] ?? '') === '' ? '' : Number(q.data?.[k]) / scale)
   const get2 = (k: string) => v[k] ?? String(q.data?.[k] ?? '')
-  const save = async (key: string, value: any) => { try { await rpc('admin_update_setting', { p_key: key, p_value: value }); toast('Setting saved.', 'ok'); qc.invalidateQueries({ queryKey: ['settings'] }) } catch (e) { toast(errMsg(e), 'bad') } }
+  const save = async (key: string, value: any) => {
+    if (typeof value === 'number' && (!Number.isFinite(value) || value <= 0)) {
+      toast('Enter a valid positive value.', 'bad')
+      return
+    }
+    try {
+      await rpc('admin_update_setting', { p_key: key, p_value: value })
+      toast('Setting saved to Supabase.', 'ok')
+      qc.invalidateQueries({ queryKey: ['settings'] })
+      qc.invalidateQueries({ queryKey: ['admin-kpis'] })
+    } catch (e) {
+      toast(errMsg(e), 'bad')
+    }
+  }
   const money = (k: string, label: string) => <div className="field" key={k}><label htmlFor={k}>{label} (GH₵)</label><div className="row"><input id={k} className="input" type="number" min={1} step="0.01" style={{ maxWidth: 200 }} value={get(k, 100)} onChange={(e) => setV({ ...v, [k]: e.target.value })} /><button className="btn btn-primary btn-sm" onClick={() => save(k, Math.round(Number(get(k, 100)) * 100))}>Save</button></div></div>
   const num = (k: string, label: string) => <div className="field" key={k}><label htmlFor={k}>{label}</label><div className="row"><input id={k} className="input" type="number" min={1} style={{ maxWidth: 200 }} value={get2(k)} onChange={(e) => setV({ ...v, [k]: e.target.value })} /><button className="btn btn-primary btn-sm" onClick={() => save(k, Number(get2(k)))}>Save</button></div></div>
   const txt = (k: string, label: string) => <div className="field" key={k}><label htmlFor={k}>{label}</label><div className="row"><input id={k} className="input" style={{ maxWidth: 320 }} value={get2(k)} onChange={(e) => setV({ ...v, [k]: e.target.value })} /><button className="btn btn-primary btn-sm" onClick={() => save(k, get2(k))}>Save</button></div></div>

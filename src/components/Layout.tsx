@@ -21,15 +21,18 @@ import {
   User,
   ChevronRight,
   SlidersHorizontal,
+  ShieldAlert,
 } from 'lucide-react'
 import { useAuth, homeFor } from '../context/AuthContext'
 import { useEntitled, useNotifications } from '../lib/hooks'
 import { isConfigured } from '../lib/supabase'
+import { getAdminRestrictionReason, isAdminConsoleAccessible } from '../lib/adminAccess'
 import { Logo, PageSkeleton, Kente } from './Common'
 import { GyeNyameBackground, GyeNyameSymbol } from './PaymentBrandMarks'
 import { Stage3D } from './Motion3D'
 import { PWAInstallButton } from './PWAInstallButton'
 import { ThemeToggle } from './ThemeToggle'
+import { AccessibilityBar } from './AccessibilityBar'
 import type { Role } from '../lib/types'
 
 interface NavTab {
@@ -52,7 +55,7 @@ function getTopTabs(role?: Role | null): NavTab[] {
     return [
       { to: '/home', label: 'Home', end: true },
       { to: '/explore', label: 'Explore' },
-      { to: '/admin', label: 'Admin Console' },
+      ...(isAdminConsoleAccessible() ? [{ to: '/admin', label: 'Admin Console' }] : []),
       { to: '/contact', label: 'Contact' },
     ]
   }
@@ -130,6 +133,7 @@ export function Navbar() {
           )}
 
           <div className="nav-actions">
+            <AccessibilityBar compact />
             <ThemeToggle compact />
             <PWAInstallButton variant="nav" />
             {profile ? (
@@ -273,7 +277,8 @@ export function Navbar() {
                   </>
                 )}
                 <PWAInstallButton variant="mobile" />
-                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-start' }}>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: '.5rem', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AccessibilityBar />
                   <ThemeToggle />
                 </div>
               </div>
@@ -346,7 +351,7 @@ export function PublicLayout() {
     <>
       <GyeNyameBackground subtle />
       <Navbar />
-      <main className="with-nav">
+      <main id="main-content" tabIndex={-1} className="with-nav">
         <Stage3D stageKey={loc.pathname}>
           <Outlet />
         </Stage3D>
@@ -501,6 +506,31 @@ export function AccountShell({ section }: { section: 'account' | 'landlord' | 't
 }
 
 export function ProtectedRoute({ role }: { role: Role }) {
+  const { profile } = useAuth()
+  if (role === 'admin' && !isAdminConsoleAccessible()) {
+    const reason = getAdminRestrictionReason()
+    return (
+      <div className="container section">
+        <div className="card admin-restricted-card stack">
+          <div className="row" style={{ gap: '.65rem' }}>
+            <ShieldAlert size={24} color="var(--flag-red)" />
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Admin Console Unavailable</h1>
+          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            {reason === 'supabase_disconnected'
+              ? 'The ForRent Admin Console requires an active connection to your live Supabase project so changes can be saved securely.'
+              : 'For security, the Admin Console is disabled on localhost and AI Studio preview URLs. Open your live deployed site connected to Supabase to manage listings, users, and settings.'}
+          </p>
+          <div className="row" style={{ marginTop: '.4rem' }}>
+            <Link to={profile ? '/home' : '/'} className="btn btn-primary btn-sm">
+              {profile ? 'Return to Website' : 'Back to Welcome'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const guard = AccountGuardContent()
   if (guard.state === 'loading') return <PageSkeleton />
   if (guard.state !== 'ok') return guard.el
@@ -587,6 +617,9 @@ export function AdminLayout() {
               <h1>{title}</h1>
             </div>
 
+            <div className="hide-m">
+              <AccessibilityBar compact />
+            </div>
             <ThemeToggle compact />
             <PWAInstallButton variant="topbar" />
 

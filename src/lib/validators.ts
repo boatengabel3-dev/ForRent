@@ -29,7 +29,9 @@ export const propertySchema = z.object({
   bedrooms: z.coerce.number().int().min(0).max(30), bathrooms: z.coerce.number().int().min(0).max(30), toilets: z.coerce.number().int().min(0).max(30),
   kitchen: z.enum(['none', 'private', 'shared']), furnished: z.enum(['unfurnished', 'semi_furnished', 'furnished']),
   parking: z.boolean(), water: z.boolean(), electricity: z.boolean(), security: z.boolean(), facilities: z.array(z.string()),
-  monthly_rent_cedi: z.coerce.number().positive('Enter the monthly rent in GH₵'), advance_months: z.coerce.number().int().min(0).max(36),
+  monthly_rent_cedi: z.coerce.number().positive('Enter the rent amount in GHS'),
+  rent_period: z.enum(['month', 'year', 'week']).default('month'),
+  advance_months: z.coerce.number().int().min(0).max(36),
   agency_fee_cedi: z.coerce.number().min(0), utilities_note: z.string().max(300).optional(), available_from: z.string().optional(),
 })
 export type PropertyForm = z.infer<typeof propertySchema>

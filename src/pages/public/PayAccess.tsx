@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext'
 import { errMsg, useEntitled, useSettings } from '../../lib/hooks'
 import {
   initPaymentSession,
+  openHostedPaystack,
   openPaystackInline,
   verifyPaystackReference,
   type InitializedPayment,
@@ -214,7 +215,7 @@ export default function PayAccess() {
       })
       setActiveTx(init)
 
-      if (init.access_code) {
+      if (typeof init.access_code === 'string' && init.access_code.trim()) {
         setStage('pending_checkout')
         openPaystackInline(init.access_code, {
           onSuccess: (ref) => {
@@ -226,19 +227,19 @@ export default function PayAccess() {
           },
           onError: (msg) => {
             setStage('pending_checkout')
+            if (init.authorization_url && (msg.includes('access_code') || msg.includes('null'))) {
+              openHostedPaystack(init.authorization_url)
+              toast('Opened Paystack checkout page. Verify below once finished.')
+              return
+            }
             setError(msg)
           },
         })
         return
       }
 
-      const inIframe = typeof window !== 'undefined' && window.self !== window.top
-      if (inIframe) {
-        window.open(init.authorization_url, '_blank', 'noopener,noreferrer')
-        setStage('pending_checkout')
-      } else {
-        window.location.assign(init.authorization_url)
-      }
+      openHostedPaystack(init.authorization_url)
+      setStage('pending_checkout')
     } catch (e) {
       const message = errMsg(e)
       setError(

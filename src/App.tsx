@@ -11,6 +11,7 @@ import {
 import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
+import { MapsQuotaBanner } from './components/MapsQuotaBanner'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
 
@@ -114,8 +115,12 @@ export default function App() {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <MetadataManager />
       <OfflineIndicator />
+      <MapsQuotaBanner />
       <OAuthReturnBridge />
       <PushNavigationBridge />
       <Suspense fallback={<PageSkeleton />}>

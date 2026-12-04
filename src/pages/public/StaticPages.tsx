@@ -3,6 +3,7 @@ import { ghs } from '../../lib/format'
 import { useSettings, useSiteContent } from '../../lib/hooks'
 import { LANDLORD_FEE_FALLBACK, TENANT_FEE_FALLBACK } from '../../lib/constants'
 import { Kente } from '../../components/Common'
+import { TranslatePanel } from '../../components/TranslatePanel'
 
 const FAQ_DEFAULT = [
   { q: 'How much does it cost to search for a house?', a: 'Tenants pay a flat GH₵100 for 30 days of full search access, including exact locations and landlord contact details. The current fee is always shown before you pay.' },
@@ -26,9 +27,16 @@ export default function StaticPages({ page }: { page: string }) {
   )
 
   if (page === 'how') return wrap('How ForRent works', 'Two simple flat fees. No commissions.', (
-    <div className="grid g2">
-      <div className="card"><h3>Tenants</h3><ol><li>Create a tenant account and verify your email.</li><li>Pay {tFee} through Paystack to unlock search for 30 days.</li><li>Filter listings, save favourites, see exact locations and contact landlords.</li></ol><p className="small muted">You can preview a limited set of listings for free.</p><Link className="btn btn-primary" to="/signup?role=tenant">Start as tenant</Link></div>
-      <div className="card"><h3>Landlords</h3><ol><li>Create a landlord account and complete your profile.</li><li>Add your property with photos, then pay {lFee} through Paystack.</li><li>An administrator reviews it. Once approved it goes live for 30 days.</li></ol><p className="small muted">Each property is a separate listing fee.</p><Link className="btn btn-gold" to="/signup?role=landlord">Start as landlord</Link></div>
+    <div className="stack">
+      <div className="grid g2">
+        <div className="card"><h3>Tenants</h3><ol><li>Create a tenant account and verify your email.</li><li>Pay {tFee} through Paystack to unlock search for 30 days.</li><li>Filter listings, save favourites, see exact locations and contact landlords.</li></ol><p className="small muted">You can preview a limited set of listings for free.</p><Link className="btn btn-primary" to="/signup?role=tenant">Start as tenant</Link></div>
+        <div className="card"><h3>Landlords</h3><ol><li>Create a landlord account and complete your profile.</li><li>Add your property with photos, then pay {lFee} through Paystack.</li><li>An administrator reviews it. Once approved it goes live for 30 days.</li></ol><p className="small muted">Each property is a separate listing fee.</p><Link className="btn btn-gold" to="/signup?role=landlord">Start as landlord</Link></div>
+      </div>
+      <TranslatePanel
+        title="Speak Your Language — Translate Rental Instructions"
+        contextLabel="ForRent Ghana platform instructions and fees"
+        originalText={`Tenants pay a flat ${tFee} through Paystack for 30 days of search access, saved favourites, exact locations, and landlord contacts. Landlords pay ${lFee} per listing through Paystack; each listing goes live for 30 days after administrator review. Never pay rent or deposit before viewing the property in person.`}
+      />
     </div>))
   if (page === 'about') return wrap('About ForRent', 'Built for how Ghanaians actually look for homes.', (
     <div className="stack"><p style={{ whiteSpace: 'pre-line' }}>{about.body}</p>
@@ -36,9 +44,16 @@ export default function StaticPages({ page }: { page: string }) {
   if (page === 'faq') return wrap('Frequently asked questions', 'Quick answers about fees, listings and safety.', (
     <div className="stack">{faq.map((f) => <details key={f.q} className="card flat"><summary style={{ fontWeight: 700, cursor: 'pointer' }}>{f.q}</summary><p style={{ margin: '.8rem 0 0' }}>{f.a}</p></details>)}</div>))
   if (page === 'help') return wrap('Help centre', 'Find the right answer or get in touch.', (
-    <div className="grid g2">
-      {[['Payments', 'See your payment status and references under Payment History. Paid but not active? Wait a minute and refresh, then contact us with your reference.'], ['Listings', 'New listings are reviewed by an administrator. You will get a notification when yours is approved or needs changes.'], ['Staying safe', 'Never send money before viewing a property in person. Report anything suspicious from the listing page.'], ['Your account', 'Use “Forgot password” on the login page to reset your password.']].map(([t, d]) => <div className="card flat" key={t}><h3>{t}</h3><p style={{ margin: 0 }}>{d}</p></div>)}
-      <div className="card flat"><h3>Still stuck?</h3><p>Email <a href={`mailto:${support}`}>{support}</a> or use the <Link to="/contact">contact form</Link>.</p><Link to="/faq">Read the FAQ</Link></div>
+    <div className="stack">
+      <div className="grid g2">
+        {[['Payments', 'See your payment status and references under Payment History. Paid but not active? Wait a minute and refresh, then contact us with your reference.'], ['Listings', 'New listings are reviewed by an administrator. You will get a notification when yours is approved or needs changes.'], ['Staying safe', 'Never send money before viewing a property in person. Report anything suspicious from the listing page.'], ['Your account', 'Use “Forgot password” on the login page to reset your password.']].map(([t, d]) => <div className="card flat" key={t}><h3>{t}</h3><p style={{ margin: 0 }}>{d}</p></div>)}
+        <div className="card flat"><h3>Still stuck?</h3><p>Email <a href={`mailto:${support}`}>{support}</a> or use the <Link to="/contact">contact form</Link>.</p><Link to="/faq">Read the FAQ</Link></div>
+      </div>
+      <TranslatePanel
+        title="Speak Your Language — Translate Safety & Help Guide"
+        contextLabel="tenant and landlord safety guidance"
+        originalText="See your payment status in Payment History. New listings are reviewed by an administrator before going live. Staying safe: Never send Mobile Money or rent advance before viewing a property in person, and never share your MoMo PIN. Report anything suspicious from the listing page."
+      />
     </div>))
   const draft = 'This is a starting template. Have it reviewed by a qualified Ghanaian lawyer before launch, and complete the company details.'
   if (page === 'privacy') return wrap('Privacy policy', draft, (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Heart, MapPin, BedDouble, Bath, ShieldCheck, Home } from 'lucide-react'
-import { ghs } from '../lib/format'
+import { extractRentPeriod, ghs, ghsCode, rentPeriodUnit } from '../lib/format'
 import { typeLabel } from '../lib/constants'
 import { getCityImage } from '../lib/media'
 import { Badge } from './Common'
@@ -77,7 +77,8 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
           </div>
           <h3 className="prop-title">{p.title}</h3>
           <div className="prop-price">
-            {ghs(p.monthly_rent)} <small>/ month</small>
+            {ghs(p.monthly_rent)} <small>/ {rentPeriodUnit(extractRentPeriod(p))}</small>
+            <span className="sr-only"> ({ghsCode(p.monthly_rent)})</span>
           </div>
           <div className="prop-meta">
             <span>

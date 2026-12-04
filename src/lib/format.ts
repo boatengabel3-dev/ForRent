@@ -1,8 +1,45 @@
+import type { RentPeriod } from './types'
+
 /** Money is integer pesewas everywhere. These helpers only format. */
 export const ghs = (pesewas: number | null | undefined) => {
   const v = (pesewas ?? 0) / 100
   return 'GH₵' + v.toLocaleString('en-GH', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
 }
+
+export const ghsCode = (pesewas: number | null | undefined) => {
+  const v = (pesewas ?? 0) / 100
+  return 'GHS ' + v.toLocaleString('en-GH', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
+}
+
+export function extractRentPeriod(row: { rent_period?: string | null; utilities_note?: string | null }): RentPeriod {
+  if (row.rent_period === 'year' || row.rent_period === 'week' || row.rent_period === 'month') {
+    return row.rent_period
+  }
+  const note = row.utilities_note || ''
+  if (/\[period:year\]/i.test(note)) return 'year'
+  if (/\[period:week\]/i.test(note)) return 'week'
+  return 'month'
+}
+
+export function cleanUtilitiesNote(note?: string | null): string {
+  return (note || '').replace(/\s*\[period:(month|year|week)\]\s*/gi, '').trim()
+}
+
+export const rentPeriodUnit = (period?: RentPeriod | string | null) =>
+  period === 'year' ? 'year' : period === 'week' ? 'week' : 'month'
+
+/** Great-circle distance in km between two real lat/lng coordinate pairs. */
+export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const R = 6371
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 export const cediToPesewas = (cedi: number) => Math.round(cedi * 100)
 export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 export const fmtDateTime = (d?: string | null) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–')

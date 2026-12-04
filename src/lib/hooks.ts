@@ -58,6 +58,16 @@ export function useSavedIds() {
   return { ids: q.data ?? [], toggle }
 }
 
+let notifChannelSeq = 0
+const notifChannelRegistry = new Map<
+  string,
+  {
+    refs: number
+    channel: ReturnType<typeof supabase.channel> | null
+    cleanupTimer?: ReturnType<typeof setTimeout>
+  }
+>()
+
 export function useNotifications() {
   const { profile } = useAuth()
   const qc = useQueryClient()
@@ -65,24 +75,64 @@ export function useNotifications() {
     queryKey: ['notifications', profile?.id], enabled: isConfigured && Boolean(profile),
     queryFn: async () => (await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100)).data ?? [],
   })
-  // Supabase Realtime: new notifications appear instantly and alert backgrounded PWAs.
+  // Supabase Realtime: share one ref-counted channel per user so multiple consumers
+  // (Navbar + Notifications page) and React StrictMode never re-register .on() after subscribe().
   useEffect(() => {
-    if (!isConfigured || !profile) return
-    const ch = supabase.channel('notif-' + profile.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` }, (payload) => {
-        qc.invalidateQueries({ queryKey: ['notifications'] })
-        const row = payload.new as { id?: string; title?: string; message?: string; type?: string } | undefined
-        if (row?.title && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-          dispatchServiceWorkerNotification({
-            id: row.id,
-            title: row.title,
-            message: row.message || '',
-            type: row.type,
-          })
-        }
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    const userId = profile?.id
+    if (!isConfigured || !userId) return
+
+    let entry = notifChannelRegistry.get(userId)
+    if (!entry) {
+      entry = { refs: 0, channel: null }
+      notifChannelRegistry.set(userId, entry)
+    }
+
+    if (entry.cleanupTimer) {
+      clearTimeout(entry.cleanupTimer)
+      entry.cleanupTimer = undefined
+    }
+
+    entry.refs += 1
+
+    if (!entry.channel) {
+      const channelName = `notif-${userId}-${++notifChannelSeq}`
+      entry.channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+          (payload) => {
+            qc.invalidateQueries({ queryKey: ['notifications'] })
+            const row = payload.new as { id?: string; title?: string; message?: string; type?: string } | undefined
+            if (row?.title && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+              dispatchServiceWorkerNotification({
+                id: row.id,
+                title: row.title,
+                message: row.message || '',
+                type: row.type,
+              })
+            }
+          }
+        )
+        .subscribe()
+    }
+
+    return () => {
+      const current = notifChannelRegistry.get(userId)
+      if (!current) return
+      current.refs = Math.max(0, current.refs - 1)
+      if (current.refs === 0 && !current.cleanupTimer) {
+        current.cleanupTimer = setTimeout(() => {
+          const latest = notifChannelRegistry.get(userId)
+          if (!latest || latest.refs > 0) return
+          if (latest.channel) {
+            void supabase.removeChannel(latest.channel)
+            latest.channel = null
+          }
+          notifChannelRegistry.delete(userId)
+        }, 120)
+      }
+    }
   }, [profile?.id, qc])
   return q
 }

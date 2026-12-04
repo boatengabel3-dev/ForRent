@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Search, ShieldCheck, Lock, Eye, Flag, LifeBuoy, ArrowRight } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard } from '../../components/PropertyCard'
+import { Tilt3DCard } from '../../components/Motion3D'
 import {
   FEATURED_CITIES,
   PROPERTY_TYPES,
@@ -211,15 +212,24 @@ export default function Home() {
           </Link>
         </div>
 
-        {isConfigured && previews.isLoading ? (
-          <PropertyCardSkeleton count={3} />
-        ) : (
-          <div className="grid cards">
-            {(previews.data?.length ? previews.data : SHOWCASE_PROPERTIES).map((p) => (
-              <PropertyCard key={p.id} p={p} />
-            ))}
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          {isConfigured && previews.isLoading ? (
+            <PropertyCardSkeleton key="home-feed-skel" count={3} />
+          ) : (
+            <motion.div
+              key="home-feed-cards"
+              className="grid cards"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {(previews.data?.length ? previews.data : SHOWCASE_PROPERTIES).map((p) => (
+                <PropertyCard key={p.id} p={p} />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       <section className="section" style={{ background: 'var(--cream)' }}>
@@ -261,43 +271,47 @@ export default function Home() {
       <section className="section container">
         <h2>How it works</h2>
         <div className="grid g2" style={{ marginTop: '1.5rem' }}>
-          <div className="card">
-            <h3>For tenants</h3>
-            <div className="steps">
-              {[
-                'Create an account.',
-                `Unlock property search for ${ghs(tFee)}.`,
-                'Discover properties and connect with landlords.',
-              ].map((t, i) => (
-                <div className="step" key={i}>
-                  <span className="step-n">{i + 1}</span>
-                  <p style={{ margin: 0 }}>{t}</p>
-                </div>
-              ))}
+          <Tilt3DCard intensity={5} lift={-4}>
+            <div className="card" style={{ height: '100%' }}>
+              <h3>For tenants</h3>
+              <div className="steps">
+                {[
+                  'Create an account.',
+                  `Unlock property search for ${ghs(tFee)}.`,
+                  'Discover properties and connect with landlords.',
+                ].map((t, i) => (
+                  <div className="step" key={i}>
+                    <span className="step-n">{i + 1}</span>
+                    <p style={{ margin: 0 }}>{t}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="small muted" style={{ marginTop: '1rem' }}>
+                Search access lasts 30 days and can be renewed.
+              </p>
             </div>
-            <p className="small muted" style={{ marginTop: '1rem' }}>
-              Search access lasts 30 days and can be renewed.
-            </p>
-          </div>
-          <div className="card">
-            <h3>For landlords</h3>
-            <div className="steps">
-              {[
-                'Create a landlord account.',
-                `Submit your property and pay ${ghs(lFee)}.`,
-                'Get approved and connect with tenants.',
-              ].map((t, i) => (
-                <div className="step" key={i}>
-                  <span className="step-n">{i + 1}</span>
-                  <p style={{ margin: 0 }}>{t}</p>
-                </div>
-              ))}
+          </Tilt3DCard>
+          <Tilt3DCard intensity={5} lift={-4}>
+            <div className="card" style={{ height: '100%' }}>
+              <h3>For landlords</h3>
+              <div className="steps">
+                {[
+                  'Create a landlord account.',
+                  `Submit your property and pay ${ghs(lFee)}.`,
+                  'Get approved and connect with tenants.',
+                ].map((t, i) => (
+                  <div className="step" key={i}>
+                    <span className="step-n">{i + 1}</span>
+                    <p style={{ margin: 0 }}>{t}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="small muted" style={{ marginTop: '1rem' }}>
+                The fee is per listing. Every listing is reviewed by an administrator before it goes
+                live.
+              </p>
             </div>
-            <p className="small muted" style={{ marginTop: '1rem' }}>
-              The fee is per listing. Every listing is reviewed by an administrator before it goes
-              live.
-            </p>
-          </div>
+          </Tilt3DCard>
         </div>
       </section>
 
@@ -332,18 +346,22 @@ export default function Home() {
                 'Questions about a payment or a listing? Reach us from the Contact page.',
               ],
             ].map(([Icon, t, d]: any) => (
-              <div
+              <motion.div
                 key={t}
+                whileHover={{ y: -4, rotateX: 3, scale: 1.015 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
                 style={{
                   padding: '1.2rem',
                   border: '1px solid rgba(255,255,255,.14)',
                   borderRadius: 18,
+                  transformPerspective: 900,
                 }}
               >
                 <Icon color="#D4A84F" />
                 <h3 style={{ color: '#fff', marginTop: '.6rem' }}>{t}</h3>
                 <p style={{ margin: 0, color: 'rgba(248,245,237,.8)', fontSize: '.92rem' }}>{d}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>

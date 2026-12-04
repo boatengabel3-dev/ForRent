@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Plus } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, Empty, TableSkeleton } from '../../components/Common'
+import { Badge, DashboardCardSkeleton, Empty, TableSkeleton } from '../../components/Common'
 import { BarChart } from '../../components/Charts'
 import { fmtDate, fmtDateTime, ghs } from '../../lib/format'
 import { LISTING_STATUS_LABEL, statusTone, typeLabel, LANDLORD_FEE_FALLBACK } from '../../lib/constants'
@@ -65,18 +66,27 @@ function MyProperties() {
       toast(errMsg(e), 'bad')
     }
   }
-  if (q.isLoading) return <TableSkeleton rows={4} cols={5} />
-  if (!q.data?.length) {
-    return (
-      <Empty title="You have not added a property yet">
-        <Link className="btn btn-gold" to="/landlord/properties/new">
-          Add your first property
-        </Link>
-      </Empty>
-    )
-  }
   return (
-    <div className="stack">
+    <AnimatePresence mode="wait">
+      {q.isLoading ? (
+        <TableSkeleton key="ll-props-skel" rows={4} cols={5} />
+      ) : !q.data?.length ? (
+        <motion.div key="ll-props-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <Empty title="You have not added a property yet">
+            <Link className="btn btn-gold" to="/landlord/properties/new">
+              Add your first property
+            </Link>
+          </Empty>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="ll-props-data"
+          className="stack"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24 }}
+        >
       <div className="row between">
         <p className="muted" style={{ margin: 0 }}>
           {q.data.length} {q.data.length === 1 ? 'listing' : 'listings'}
@@ -170,7 +180,9 @@ function MyProperties() {
           </tbody>
         </table>
       </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -179,52 +191,63 @@ function Analytics() {
     queryKey: ['landlord-analytics'],
     queryFn: async () => ((await supabase.rpc('landlord_analytics')).data ?? []) as any[],
   })
-  if (q.isLoading) return <TableSkeleton rows={4} cols={4} />
-  if (!q.data?.length) {
-    return (
-      <Empty title="No data yet">
-        <p>Analytics appear once you have listings.</p>
-      </Empty>
-    )
-  }
   const short = (t: string) => (t.length > 10 ? t.slice(0, 9) + '…' : t)
   return (
-    <div className="stack">
-      <div className="grid g3">
-        {[
-          ['Views', 'views'],
-          ['Saves', 'saves'],
-          ['Enquiries', 'inquiries'],
-        ].map(([l, k]) => (
-          <div className="chart" key={k}>
-            <h3>{l} per property</h3>
-            <BarChart data={q.data!.map((r) => ({ label: short(r.title), value: Number(r[k]) }))} />
-          </div>
-        ))}
-      </div>
-      <div className="table-wrap">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Property</th>
-              <th>Views</th>
-              <th>Saves</th>
-              <th>Enquiries</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((r) => (
-              <tr key={r.property_id}>
-                <td>{r.title}</td>
-                <td>{r.views}</td>
-                <td>{r.saves}</td>
-                <td>{r.inquiries}</td>
-              </tr>
+    <AnimatePresence mode="wait">
+      {q.isLoading ? (
+        <DashboardCardSkeleton key="ll-an-skel" count={2} />
+      ) : !q.data?.length ? (
+        <motion.div key="ll-an-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <Empty title="No data yet">
+            <p>Analytics appear once you have listings.</p>
+          </Empty>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="ll-an-data"
+          className="stack"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24 }}
+        >
+          <div className="grid g3">
+            {[
+              ['Views', 'views'],
+              ['Saves', 'saves'],
+              ['Enquiries', 'inquiries'],
+            ].map(([l, k]) => (
+              <div className="chart" key={k}>
+                <h3>{l} per property</h3>
+                <BarChart data={q.data!.map((r) => ({ label: short(r.title), value: Number(r[k]) }))} />
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </div>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Property</th>
+                  <th>Views</th>
+                  <th>Saves</th>
+                  <th>Enquiries</th>
+                </tr>
+              </thead>
+              <tbody>
+                {q.data.map((r) => (
+                  <tr key={r.property_id}>
+                    <td>{r.title}</td>
+                    <td>{r.views}</td>
+                    <td>{r.saves}</td>
+                    <td>{r.inquiries}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -253,16 +276,25 @@ function Inquiries() {
     await supabase.from('property_inquiries').update({ status: 'closed' }).eq('id', id)
     qc.invalidateQueries({ queryKey: ['landlord-inquiries'] })
   }
-  if (q.isLoading) return <TableSkeleton rows={4} cols={3} />
-  if (!q.data?.length) {
-    return (
-      <Empty title="No enquiries yet">
-        <p>When a tenant messages you about a listing it will appear here.</p>
-      </Empty>
-    )
-  }
   return (
-    <div className="stack">
+    <AnimatePresence mode="wait">
+      {q.isLoading ? (
+        <DashboardCardSkeleton key="ll-inq-skel" count={2} />
+      ) : !q.data?.length ? (
+        <motion.div key="ll-inq-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <Empty title="No enquiries yet">
+            <p>When a tenant messages you about a listing it will appear here.</p>
+          </Empty>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="ll-inq-data"
+          className="stack"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24 }}
+        >
       {q.data.map((i: any) => (
         <div className="card flat" key={i.id}>
           <div className="row between">
@@ -305,6 +337,8 @@ function Inquiries() {
           )}
         </div>
       ))}
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

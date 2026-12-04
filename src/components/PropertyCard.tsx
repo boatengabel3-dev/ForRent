@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { Heart, MapPin, BedDouble, Bath, ShieldCheck, Home } from 'lucide-react'
 import { ghs } from '../lib/format'
 import { typeLabel } from '../lib/constants'
 import { getCityImage } from '../lib/media'
 import { Badge } from './Common'
+import { Tilt3DCard } from './Motion3D'
 import { useAuth } from '../context/AuthContext'
 import { useSavedIds } from '../lib/hooks'
 import { useToast } from '../lib/toast'
@@ -26,68 +28,74 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
   }
 
   return (
-    <article className="prop-card">
-      <div className="prop-media">
-        {displayImg ? (
-          <img
-            src={displayImg}
-            alt={p.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-          />
-        ) : (
-          <div className="prop-fallback adinkra">
-            <Home size={40} />
-          </div>
-        )}
-        <div className="prop-badges">
-          {p.landlord_verified && (
-            <Badge tone="ok">
-              <ShieldCheck size={12} />
-              Verified landlord
-            </Badge>
+    <Tilt3DCard intensity={7} lift={-6}>
+      <article className="prop-card">
+        <div className="prop-media">
+          {displayImg ? (
+            <img
+              src={displayImg}
+              alt={p.title}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <div className="prop-fallback adinkra">
+              <Home size={40} />
+            </div>
           )}
-          <Badge tone={p.availability_status === 'available' ? 'gold' : 'warn'}>
-            {p.availability_status === 'available' ? 'Available' : p.availability_status}
-          </Badge>
-          {p.is_seed && <Badge>Sample listing</Badge>}
+          <div className="prop-badges">
+            {p.landlord_verified && (
+              <Badge tone="ok">
+                <ShieldCheck size={12} />
+                Verified landlord
+              </Badge>
+            )}
+            <Badge tone={p.availability_status === 'available' ? 'gold' : 'warn'}>
+              {p.availability_status === 'available' ? 'Available' : p.availability_status}
+            </Badge>
+            {p.is_seed && <Badge>Sample listing</Badge>}
+          </div>
+          <motion.button
+            type="button"
+            className={`icon-btn prop-save${saved ? ' on' : ''}`}
+            onClick={onSave}
+            aria-pressed={saved}
+            aria-label={saved ? 'Remove from saved' : 'Save property'}
+            whileHover={{ scale: 1.12 }}
+            whileTap={{ scale: 0.86 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+          >
+            <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
+          </motion.button>
         </div>
-        <button
-          className={`icon-btn prop-save${saved ? ' on' : ''}`}
-          onClick={onSave}
-          aria-pressed={saved}
-          aria-label={saved ? 'Remove from saved' : 'Save property'}
-        >
-          <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
-        </button>
-      </div>
-      <div className="prop-body">
-        <div className="prop-loc">
-          <MapPin size={14} />
-          {[p.neighbourhood, p.city].filter(Boolean).join(', ')}
+        <div className="prop-body">
+          <div className="prop-loc">
+            <MapPin size={14} />
+            {[p.neighbourhood, p.city].filter(Boolean).join(', ')}
+          </div>
+          <h3 className="prop-title">{p.title}</h3>
+          <div className="prop-price">
+            {ghs(p.monthly_rent)} <small>/ month</small>
+          </div>
+          <div className="prop-meta">
+            <span>
+              <BedDouble size={15} />
+              {p.bedrooms} bed
+            </span>
+            <span>
+              <Bath size={15} />
+              {p.bathrooms} bath
+            </span>
+            <span>{typeLabel(p.property_type)}</span>
+          </div>
+          <Link className="btn btn-ghost btn-sm" to={`/properties/${p.id}`} style={{ marginTop: '.4rem' }}>
+            View details
+          </Link>
         </div>
-        <h3 className="prop-title">{p.title}</h3>
-        <div className="prop-price">
-          {ghs(p.monthly_rent)} <small>/ month</small>
-        </div>
-        <div className="prop-meta">
-          <span>
-            <BedDouble size={15} />
-            {p.bedrooms} bed
-          </span>
-          <span>
-            <Bath size={15} />
-            {p.bathrooms} bath
-          </span>
-          <span>{typeLabel(p.property_type)}</span>
-        </div>
-        <Link className="btn btn-ghost btn-sm" to={`/properties/${p.id}`} style={{ marginTop: '.4rem' }}>
-          View details
-        </Link>
-      </div>
-    </article>
+      </article>
+    </Tilt3DCard>
   )
 }
 

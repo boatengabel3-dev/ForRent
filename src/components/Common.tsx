@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, type MotionStyle } from 'framer-motion'
 import { MEDIA } from '../lib/media'
 
 export const Logo = ({ to = '/' }: { to?: string }) => (
@@ -17,6 +17,25 @@ export const Spinner = () => <div className="spinner" role="status" aria-label="
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h3>{title}</h3>{children}</div>
 export const Kente = ({ thick }: { thick?: boolean }) => <div className={`kente${thick ? ' thick' : ''}`} aria-hidden />
 
+const skeletonGridVariants = {
+  hidden: {},
+  show: {
+    transition: {
+      staggerChildren: 0.06,
+    },
+  },
+}
+
+const skeletonItemVariants = {
+  hidden: { opacity: 0, y: 12, scale: 0.98 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] as const },
+  },
+}
+
 export function Skeleton({
   width = '100%',
   height = 16,
@@ -28,12 +47,15 @@ export function Skeleton({
   height?: number | string
   radius?: number | string
   className?: string
-  style?: CSSProperties
+  style?: MotionStyle
 }) {
   return (
-    <span
+    <motion.span
       className={`skel ${className}`.trim()}
       aria-hidden
+      initial={{ opacity: 0.55 }}
+      animate={{ opacity: [0.55, 1, 0.55] }}
+      transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
       style={{ width, height, borderRadius: radius, ...style }}
     />
   )
@@ -41,9 +63,17 @@ export function Skeleton({
 
 export function PropertyCardSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid cards" role="status" aria-label="Loading properties">
+    <motion.div
+      className="grid cards"
+      role="status"
+      aria-label="Loading properties"
+      variants={skeletonGridVariants}
+      initial="hidden"
+      animate="show"
+      exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
+    >
       {Array.from({ length: count }).map((_, i) => (
-        <div className="card skel-card" key={i}>
+        <motion.div className="card skel-card" key={i} variants={skeletonItemVariants}>
           <Skeleton className="skel-media" height="auto" radius={0} />
           <div className="skel-body">
             <Skeleton width="48%" height={13} />
@@ -56,15 +86,22 @@ export function PropertyCardSkeleton({ count = 6 }: { count?: number }) {
             </div>
             <Skeleton width={108} height={36} radius={999} style={{ marginTop: '.35rem' }} />
           </div>
-        </div>
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   )
 }
 
 export function PropertyDetailSkeleton() {
   return (
-    <div className="container section" role="status" aria-label="Loading property details">
+    <motion.div
+      className="container section"
+      role="status"
+      aria-label="Loading property details"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+    >
       <div className="detail-layout">
         <div className="stack">
           <Skeleton className="skel-gallery" height="auto" />
@@ -91,49 +128,106 @@ export function PropertyDetailSkeleton() {
           <Skeleton width="100%" height={46} radius={999} style={{ marginTop: '.6rem' }} />
         </aside>
       </div>
-    </div>
+    </motion.div>
   )
 }
 
 export function KpiSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="kpis" role="status" aria-label="Loading metrics">
+    <motion.div
+      className="kpis"
+      role="status"
+      aria-label="Loading metrics"
+      variants={skeletonGridVariants}
+      initial="hidden"
+      animate="show"
+      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+    >
       {Array.from({ length: count }).map((_, i) => (
-        <div className="kpi" key={i}>
+        <motion.div className="kpi" key={i} variants={skeletonItemVariants}>
           <Skeleton width="60%" height={13} style={{ marginBottom: '.6rem' }} />
           <Skeleton width="45%" height={28} />
-        </div>
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   )
 }
 
 export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <div className="card" style={{ padding: 0, overflow: 'hidden' }} role="status" aria-label="Loading records">
+    <motion.div
+      className="card"
+      style={{ padding: 0, overflow: 'hidden' }}
+      role="status"
+      aria-label="Loading records"
+      variants={skeletonGridVariants}
+      initial="hidden"
+      animate="show"
+      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+    >
       {Array.from({ length: rows }).map((_, r) => (
-        <div
+        <motion.div
           className="skel-row"
           key={r}
+          variants={skeletonItemVariants}
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: cols }).map((_, c) => (
             <Skeleton key={c} width={c === 0 ? '82%' : '64%'} height={16} />
           ))}
-        </div>
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
+  )
+}
+
+export function DashboardCardSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <motion.div
+      className="grid g2"
+      role="status"
+      aria-label="Loading dashboard panels"
+      variants={skeletonGridVariants}
+      initial="hidden"
+      animate="show"
+      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <motion.div className="card stack" key={i} variants={skeletonItemVariants}>
+          <div className="row between">
+            <Skeleton width="48%" height={18} />
+            <Skeleton width="22%" height={14} />
+          </div>
+          {Array.from({ length: 3 }).map((__, r) => (
+            <div className="admin-mini-row" key={r}>
+              <div className="admin-mini-info" style={{ flex: 1 }}>
+                <Skeleton width="64%" height={14} />
+                <Skeleton width="44%" height={11} style={{ marginTop: '.28rem' }} />
+              </div>
+              <Skeleton width={68} height={26} radius={10} />
+            </div>
+          ))}
+        </motion.div>
+      ))}
+    </motion.div>
   )
 }
 
 export function PageSkeleton() {
   return (
-    <div className="container skel-page" role="status" aria-label="Loading page">
+    <motion.div
+      className="container skel-page"
+      role="status"
+      aria-label="Loading page"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24 }}
+    >
       <Skeleton width="36%" height={32} />
       <Skeleton width="58%" height={16} />
       <KpiSkeleton count={4} />
       <TableSkeleton rows={4} cols={4} />
-    </div>
+    </motion.div>
   )
 }
 
@@ -156,7 +250,17 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     <AnimatePresence>
       {open && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-          <motion.div className="modal glass" role="dialog" aria-modal="true" aria-label={title} initial={{ y: 24, scale: .97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, opacity: 0 }}>
+          <motion.div
+            className="modal glass"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={{ y: 24, scale: .96, rotateX: -8 }}
+            animate={{ y: 0, scale: 1, rotateX: 0 }}
+            exit={{ y: 12, opacity: 0, scale: .97 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+            style={{ transformPerspective: 1000 }}
+          >
             <div className="row between"><h3 style={{ margin: 0 }}>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
             <div style={{ marginTop: '1rem' }}>{children}</div>
           </motion.div>
@@ -179,7 +283,18 @@ export function CountUp({ value }: { value: number }) {
 }
 
 export function Kpi({ label, value, icon }: { label: string; value: ReactNode; icon?: ReactNode }) {
-  return <div className="kpi"><div className="k-label">{icon}{label}</div><div className="k-val">{value}</div></div>
+  return (
+    <motion.div
+      className="kpi"
+      whileHover={{ y: -4, rotateX: 3, scale: 1.015 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ type: 'spring', stiffness: 340, damping: 24 }}
+      style={{ transformPerspective: 800 }}
+    >
+      <div className="k-label">{icon}{label}</div>
+      <div className="k-val">{value}</div>
+    </motion.div>
+  )
 }
 
 export function Badge({ tone = '', children }: { tone?: string; children: ReactNode }) { return <span className={`badge ${tone}`}>{children}</span> }

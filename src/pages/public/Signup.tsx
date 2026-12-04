@@ -11,6 +11,7 @@ import { normalizeGhPhone } from '../../lib/format'
 import { FEATURED_CITIES, PROPERTY_TYPES } from '../../lib/constants'
 import { MEDIA } from '../../lib/media'
 import { Logo, Kente } from '../../components/Common'
+import { GyeNyameSymbol } from '../../components/PaymentBrandMarks'
 
 export function AuthArt({ title }: { title: string }) {
   return (
@@ -21,20 +22,26 @@ export function AuthArt({ title }: { title: string }) {
         className="art-img-el"
         referrerPolicy="no-referrer"
       />
-      <div className="adinkra" style={{ position: 'absolute', inset: 0, zIndex: 1, opacity: 0.45 }} />
-      {[
-        { s: 120, t: '18%', r: '12%' },
-        { s: 70, t: '34%', r: '26%' },
-        { s: 160, t: '52%', r: '-3%' },
-      ].map((d, i) => (
-        <motion.span
-          key={i}
-          className="float"
-          style={{ width: d.s, height: d.s, top: d.t, right: d.r }}
-          animate={{ y: [0, -12, 0] }}
-          transition={{ duration: 7 + i * 2, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      ))}
+      <div className="adinkra" style={{ position: 'absolute', inset: 0, zIndex: 1, opacity: 0.18 }} />
+      <motion.div
+        aria-hidden="true"
+        animate={{ rotateY: [-6, 6, -6], rotateX: [3, -3, 3], scale: [0.98, 1.03, 0.98] }}
+        transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          position: 'absolute',
+          right: '10%',
+          top: '30%',
+          width: 240,
+          aspectRatio: '736 / 694',
+          color: 'var(--gold)',
+          opacity: 0.16,
+          pointerEvents: 'none',
+          zIndex: 1,
+          transformPerspective: 900,
+        }}
+      >
+        <GyeNyameSymbol style={{ width: '100%', height: '100%' }} />
+      </motion.div>
 
       <div className="auth-art-top">
         <Logo to="/" />
@@ -241,7 +248,10 @@ function AcctCard({
   return (
     <motion.button
       type="button"
-      whileTap={{ scale: 0.98 }}
+      whileHover={{ y: -5, rotateX: 3, scale: 1.018 }}
+      whileTap={{ scale: 0.97, y: 1 }}
+      transition={{ type: 'spring', stiffness: 340, damping: 24 }}
+      style={{ transformPerspective: 850 }}
       className={`acct${role === r ? ' sel' : ''}`}
       onClick={() => setRole(r)}
       aria-pressed={role === r}

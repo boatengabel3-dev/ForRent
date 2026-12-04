@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'framer-motion'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useEntitled } from '../../lib/hooks'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
@@ -140,13 +141,31 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         <button className="btn btn-ghost btn-sm" onClick={() => { setSp({}); setPage(0) }}>Clear filters</button>
       </div>
       <div style={{ marginTop: '1.5rem' }}>
-        {busy ? (
-          <PropertyCardSkeleton count={6} />
-        ) : rows.length ? (
-          <div className="grid cards">{rows.map((p: any) => <PropertyCard key={p.id} p={p} />)}</div>
-        ) : (
-          <Empty title="No properties match these filters"><p>Try a wider budget or another city.</p></Empty>
-        )}
+        <AnimatePresence mode="wait">
+          {busy ? (
+            <PropertyCardSkeleton key="explore-skel" count={6} />
+          ) : rows.length ? (
+            <motion.div
+              key={`explore-grid-${page}-${sp.toString()}`}
+              className="grid cards"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {rows.map((p: any) => <PropertyCard key={p.id} p={p} />)}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="explore-empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <Empty title="No properties match these filters"><p>Try a wider budget or another city.</p></Empty>
+            </motion.div>
+          )}
+        </AnimatePresence>
         {isConfigured && entitled && (full.data?.count ?? 0) > PAGE && <Pager page={page} setPage={setPage} total={full.data!.count} size={PAGE} />}
         {full.isError && <div className="alert bad">Could not load properties. Please try again.</div>}
       </div>

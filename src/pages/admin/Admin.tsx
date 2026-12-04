@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
   BadgeCheck,
@@ -21,7 +22,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { Badge, Empty, Kpi, KpiSkeleton, Modal, Pager, TableSkeleton } from '../../components/Common'
+import { Badge, DashboardCardSkeleton, Empty, Kpi, KpiSkeleton, Modal, Pager, TableSkeleton } from '../../components/Common'
 import { BarChart, HBars, LineChart } from '../../components/Charts'
 import { csv, download, fmtDate, fmtDateTime, ghs } from '../../lib/format'
 import { LISTING_STATUS_LABEL, statusTone, typeLabel } from '../../lib/constants'
@@ -147,7 +148,7 @@ function Overview() {
     qc.invalidateQueries({ queryKey: ['admin-analytics'] })
   }
 
-  if (k.isLoading) return <KpiSkeleton count={12} />
+  const loadingAll = k.isLoading
 
   const d = k.data ?? {}
   const s = snapshot.data
@@ -204,7 +205,28 @@ function Overview() {
   ]
 
   return (
-    <div className="admin-overview-section">
+    <AnimatePresence mode="wait">
+      {loadingAll ? (
+        <motion.div
+          key="admin-overview-skel"
+          className="admin-overview-section"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+        >
+          <KpiSkeleton count={12} />
+          <DashboardCardSkeleton count={4} />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="admin-overview-live"
+          className="admin-overview-section"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        >
       {/* Toolbar & Refresh */}
       <div className="row between">
         <div>
@@ -222,26 +244,33 @@ function Overview() {
       {/* Quick Command Cards */}
       <div className="admin-quick-grid">
         {quickLinks.map((q) => (
-          <Link
+          <motion.div
             key={q.to}
-            to={q.to}
-            className={`admin-quick-card${q.attention ? ' attention' : ''}`}
+            whileHover={{ y: -4, rotateX: 3, scale: 1.015 }}
+            whileTap={{ scale: 0.975, y: 1 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 24 }}
+            style={{ transformPerspective: 800 }}
           >
-            <div className="admin-quick-left">
-              <span className="admin-quick-icon" aria-hidden="true">
-                <q.Icon size={17} />
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <div className="admin-quick-label">{q.label}</div>
-                <div className="admin-quick-sub">{q.sub}</div>
+            <Link
+              to={q.to}
+              className={`admin-quick-card${q.attention ? ' attention' : ''}`}
+            >
+              <div className="admin-quick-left">
+                <span className="admin-quick-icon" aria-hidden="true">
+                  <q.Icon size={17} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="admin-quick-label">{q.label}</div>
+                  <div className="admin-quick-sub">{q.sub}</div>
+                </div>
               </div>
-            </div>
-            {q.count !== null ? (
-              <span className="admin-quick-count">{q.count}</span>
-            ) : (
-              <ArrowRight size={16} color="var(--ink-soft)" />
-            )}
-          </Link>
+              {q.count !== null ? (
+                <span className="admin-quick-count">{q.count}</span>
+              ) : (
+                <ArrowRight size={16} color="var(--ink-soft)" />
+              )}
+            </Link>
+          </motion.div>
         ))}
       </div>
 
@@ -274,7 +303,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={3} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : s?.pendingProps.length ? (
             <div className="admin-mini-list">
               {s.pendingProps.map((p: any) => (
@@ -319,7 +348,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={3} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : (
             <div className="admin-mini-list">
               {s?.openReports.map((r: any) => (
@@ -412,7 +441,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={4} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : s?.users.length ? (
             <div className="admin-mini-list">
               {s.users.map((u: any) => (
@@ -467,7 +496,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={4} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : s?.payments.length ? (
             <div className="admin-mini-list">
               {s.payments.map((p: any) => (
@@ -504,7 +533,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={4} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : s?.recentProps.length ? (
             <div className="admin-mini-list">
               {s.recentProps.map((p: any) => (
@@ -544,7 +573,7 @@ function Overview() {
             </Link>
           </div>
           {snapshot.isLoading ? (
-            <TableSkeleton rows={4} cols={2} />
+            <DashboardCardSkeleton count={1} />
           ) : (
             <div className="admin-mini-list">
               {s?.inquiries.slice(0, 3).map((inq: any) => (
@@ -581,7 +610,9 @@ function Overview() {
           )}
         </section>
       </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -606,16 +637,32 @@ function Analytics({ full }: { full?: boolean }) {
         <select className="input" value={preset} onChange={(e) => setPreset(e.target.value)} aria-label="Date range"><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom range</option></select>
         {preset === 'custom' && <><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" /><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" /></>}
       </div>
-      {q.isLoading ? <TableSkeleton rows={4} cols={3} /> : q.isError ? <div className="alert bad">{errMsg(q.error)}</div> : a && (
-        <div className="grid g2">
-          <div className="chart"><h3>User registrations</h3><LineChart data={a.registrations.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#39A977', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
-          <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={a.revenue.map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#D68868', name: 'Revenue' }]} /></div>
-          {full && <div className="chart"><h3>Monthly revenue (GH₵)</h3><BarChart data={monthly.map((m) => ({ label: m.label, value: m.value / 100 }))} color="#D68868" /></div>}
-          <div className="chart"><h3>Property listing trend</h3><LineChart data={a.listings.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#E2B85F', name: 'New properties' }]} /></div>
-          <div className="chart"><h3>Payments by category</h3><HBars data={a.payments_by_type.map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Access pass' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
-          <div className="chart"><h3>Successful vs failed payments</h3><BarChart data={[{ label: 'Successful', value: ok }, { label: 'Failed / abandoned', value: bad }]} color="#39A977" /></div>
-          <div className="chart"><h3>Properties by region</h3><HBars data={a.properties_by_region.map((r: any) => ({ label: r.region, value: r.count }))} /></div>
-        </div>)}
+      <AnimatePresence mode="wait">
+        {q.isLoading ? (
+          <DashboardCardSkeleton key="an-skel" count={4} />
+        ) : q.isError ? (
+          <div key="an-err" className="alert bad">{errMsg(q.error)}</div>
+        ) : (
+          a && (
+            <motion.div
+              key="an-live"
+              className="grid g2"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24 }}
+            >
+              <div className="chart"><h3>User registrations</h3><LineChart data={a.registrations.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#39A977', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
+              <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={a.revenue.map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#D68868', name: 'Revenue' }]} /></div>
+              {full && <div className="chart"><h3>Monthly revenue (GH₵)</h3><BarChart data={monthly.map((m) => ({ label: m.label, value: m.value / 100 }))} color="#D68868" /></div>}
+              <div className="chart"><h3>Property listing trend</h3><LineChart data={a.listings.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#E2B85F', name: 'New properties' }]} /></div>
+              <div className="chart"><h3>Payments by category</h3><HBars data={a.payments_by_type.map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Access pass' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
+              <div className="chart"><h3>Successful vs failed payments</h3><BarChart data={[{ label: 'Successful', value: ok }, { label: 'Failed / abandoned', value: bad }]} color="#39A977" /></div>
+              <div className="chart"><h3>Properties by region</h3><HBars data={a.properties_by_region.map((r: any) => ({ label: r.region, value: r.count }))} /></div>
+            </motion.div>
+          )
+        )}
+      </AnimatePresence>
     </div>
   )
 }

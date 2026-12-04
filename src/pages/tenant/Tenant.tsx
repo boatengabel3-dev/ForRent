@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -31,7 +32,7 @@ function Saved() {
         .map(toCard)
     },
   })
-  if (q.isLoading) return <PropertyCardSkeleton count={3} />
+
   return (
     <>
       {!entitled && (
@@ -40,21 +41,39 @@ function Saved() {
           <Link to="/pay">Unlock access</Link>
         </div>
       )}
-      {q.data?.length ? (
-        <div className="grid cards">
-          {q.data.map((p) => (
-            <PropertyCard key={p.id} p={p} />
-          ))}
-        </div>
-      ) : (
-        <Empty title="Nothing saved yet">
-          <p>Tap the heart on a property to keep it here.</p>
-          <Link className="btn btn-primary" to="/explore">
-            <Search size={16} />
-            Find a house
-          </Link>
-        </Empty>
-      )}
+      <AnimatePresence mode="wait">
+        {q.isLoading ? (
+          <PropertyCardSkeleton key="saved-skel" count={3} />
+        ) : q.data?.length ? (
+          <motion.div
+            key="saved-grid"
+            className="grid cards"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {q.data.map((p) => (
+              <PropertyCard key={p.id} p={p} />
+            ))}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="saved-empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <Empty title="Nothing saved yet">
+              <p>Tap the heart on a property to keep it here.</p>
+              <Link className="btn btn-primary" to="/explore">
+                <Search size={16} />
+                Find a house
+              </Link>
+            </Empty>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }

@@ -26,6 +26,8 @@ import { useAuth, homeFor } from '../context/AuthContext'
 import { useEntitled, useNotifications } from '../lib/hooks'
 import { isConfigured } from '../lib/supabase'
 import { Logo, PageSkeleton, Kente } from './Common'
+import { GyeNyameBackground, GyeNyameSymbol } from './PaymentBrandMarks'
+import { Stage3D } from './Motion3D'
 import { PWAInstallButton } from './PWAInstallButton'
 import { ThemeToggle } from './ThemeToggle'
 import type { Role } from '../lib/types'
@@ -288,6 +290,7 @@ export function Footer() {
   return (
     <footer className="footer">
       <Kente thick />
+      <GyeNyameSymbol className="footer-gye-nyame" />
       <div className="container cols">
         <div>
           <Logo to={profile ? '/home' : '/'} />
@@ -338,11 +341,15 @@ export function Footer() {
 }
 
 export function PublicLayout() {
+  const loc = useLocation()
   return (
     <>
+      <GyeNyameBackground subtle />
       <Navbar />
       <main className="with-nav">
-        <Outlet />
+        <Stage3D stageKey={loc.pathname}>
+          <Outlet />
+        </Stage3D>
       </main>
       <Footer />
     </>
@@ -535,6 +542,7 @@ export function AdminLayout() {
 
   return (
     <div className="dash">
+      <GyeNyameBackground subtle />
       {open && <div className="side-scrim" onClick={() => setOpen(false)} />}
       <aside className={`side${open ? ' open' : ''}`}>
         <Logo to="/home" />
@@ -613,7 +621,9 @@ export function AdminLayout() {
         </div>
 
         <div className="dash-content">
-          <Outlet />
+          <Stage3D stageKey={loc.pathname}>
+            <Outlet />
+          </Stage3D>
         </div>
       </div>
     </div>

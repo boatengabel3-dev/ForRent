@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 
 /**
- * Authentic Adinkra "Gye Nyame" symbol path (representing supremacy and enduring grace).
- * Styled cleanly for watermark tiling and architectural hero accents.
+ * Displays the user-supplied Gye Nyame symbol cleanly with background removed,
+ * tinted automatically via CSS mask so it blends seamlessly in Light & Dark modes.
  */
 export function GyeNyameSymbol({
   className = '',
@@ -12,121 +13,48 @@ export function GyeNyameSymbol({
   style?: CSSProperties
 }) {
   return (
-    <svg
-      viewBox="0 0 120 140"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
+    <span
+      className={`gye-nyame-mask ${className}`.trim()}
       style={style}
       aria-hidden="true"
-    >
-      {/* Top spiral horns */}
-      <path
-        d="M60 26 C46 26, 36 14, 24 14 C13 14, 10 26, 18 33 C24 38, 32 34, 31 27 C30 23, 26 22, 24 24"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M60 26 C74 26, 84 14, 96 14 C107 14, 110 26, 102 33 C96 38, 88 34, 89 27 C90 23, 94 22, 96 24"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Upper curved arms & central spine */}
-      <path
-        d="M44 36 C44 50, 50 58, 60 66 C70 58, 76 50, 76 36"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M60 18 V122"
-        stroke="currentColor"
-        strokeWidth="7"
-        strokeLinecap="round"
-      />
-      {/* Central Adinkra discs */}
-      <circle cx="60" cy="48" r="6.5" fill="currentColor" />
-      <circle cx="60" cy="92" r="6.5" fill="currentColor" />
-      {/* Waist ribs */}
-      <path
-        d="M42 70 C50 64, 70 64, 78 70 C70 76, 50 76, 42 70 Z"
-        fill="currentColor"
-      />
-      {/* Lower curved arms */}
-      <path
-        d="M44 104 C44 90, 50 82, 60 74 C70 82, 76 90, 76 104"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-      />
-      {/* Bottom spiral horns */}
-      <path
-        d="M60 114 C46 114, 36 126, 24 126 C13 126, 10 114, 18 107 C24 102, 32 106, 31 113 C30 117, 26 118, 24 116"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M60 114 C74 114, 84 126, 96 126 C107 126, 110 114, 102 107 C96 102, 88 106, 89 113 C90 117, 94 118, 96 116"
-        stroke="currentColor"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   )
 }
 
-/** Background layer combining subtle tiled Gye Nyame pattern + large focal emblem */
-export function GyeNyameBackground() {
+/**
+ * Full-bleed Gye Nyame background design combining repeating watermark tiles
+ * and a softly floating 3D centerpiece using the transparent Gye Nyame image.
+ */
+export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
+  const reduceMotion = useReducedMotion()
+
   return (
-    <div className="gye-nyame-bg" aria-hidden="true">
-      <svg className="gye-nyame-tile-svg" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-        <defs>
-          <pattern id="gye-nyame-pattern" width="144" height="168" patternUnits="userSpaceOnUse">
-            <g transform="translate(26, 22) scale(0.76)" fill="none" stroke="currentColor">
-              <path
-                d="M60 26 C46 26, 36 14, 24 14 C13 14, 10 26, 18 33 C24 38, 32 34, 31 27 C30 23, 26 22, 24 24"
-                strokeWidth="5.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M60 26 C74 26, 84 14, 96 14 C107 14, 110 26, 102 33 C96 38, 88 34, 89 27 C90 23, 94 22, 96 24"
-                strokeWidth="5.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path d="M44 36 C44 50, 50 58, 60 66 C70 58, 76 50, 76 36" strokeWidth="5.5" strokeLinecap="round" />
-              <path d="M60 18 V122" strokeWidth="6" strokeLinecap="round" />
-              <circle cx="60" cy="48" r="5.5" fill="currentColor" stroke="none" />
-              <circle cx="60" cy="92" r="5.5" fill="currentColor" stroke="none" />
-              <path d="M42 70 C50 64, 70 64, 78 70 C70 76, 50 76, 42 70 Z" fill="currentColor" stroke="none" />
-              <path d="M44 104 C44 90, 50 82, 60 74 C70 82, 76 90, 76 104" strokeWidth="5.5" strokeLinecap="round" />
-              <path
-                d="M60 114 C46 114, 36 126, 24 126 C13 126, 10 114, 18 107 C24 102, 32 106, 31 113 C30 117, 26 118, 24 116"
-                strokeWidth="5.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M60 114 C74 114, 84 126, 96 126 C107 126, 110 114, 102 107 C96 102, 88 106, 89 113 C90 117, 94 118, 96 116"
-                strokeWidth="5.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </g>
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#gye-nyame-pattern)" />
-      </svg>
+    <div
+      className={`gye-nyame-bg${subtle ? ' subtle' : ''}`}
+      aria-hidden="true"
+    >
+      <div className="gye-nyame-tile-layer" />
       <div className="gye-nyame-centerpiece">
-        <GyeNyameSymbol className="gye-nyame-center-svg" />
+        {reduceMotion ? (
+          <GyeNyameSymbol className="gye-nyame-center-img" />
+        ) : (
+          <motion.div
+            className="gye-nyame-float-wrap"
+            animate={{
+              rotateY: [-6, 6, -6],
+              rotateX: [3, -3, 3],
+              scale: [0.98, 1.03, 0.98],
+            }}
+            transition={{
+              duration: 14,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+            style={{ transformPerspective: 900 }}
+          >
+            <GyeNyameSymbol className="gye-nyame-center-img" />
+          </motion.div>
+        )}
       </div>
     </div>
   )

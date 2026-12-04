@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 
 /**
- * Displays the user-supplied Gye Nyame symbol cleanly with background removed,
- * tinted automatically via CSS mask so it blends seamlessly in Light & Dark modes.
+ * Displays the Gye Nyame symbol cleanly with background removed,
+ * shaded with rich metallic emerald/gold gradients that adapt automatically to Light & Dark modes.
  */
 export function GyeNyameSymbol({
   className = '',
@@ -22,8 +22,55 @@ export function GyeNyameSymbol({
 }
 
 /**
- * Full-bleed Gye Nyame background design combining repeating watermark tiles
- * and a softly floating 3D centerpiece using the transparent Gye Nyame image.
+ * Sculpted interactive 3D Adinkra Medallion housing the Gye Nyame emblem
+ * inside concentric rotating geometric rings and warm brushed-gold light.
+ */
+export function GyeNyameCrest({
+  size = 56,
+  interactive = true,
+  tone = 'gold',
+  className = '',
+}: {
+  size?: number
+  interactive?: boolean
+  tone?: 'gold' | 'banner'
+  className?: string
+}) {
+  const reduceMotion = useReducedMotion()
+
+  const content = (
+    <div
+      className={`gye-crest gye-crest--${tone} ${className}`.trim()}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <span className="gye-crest-halo" />
+      <span className="gye-crest-ring-outer" />
+      <span className="gye-crest-ring-inner" />
+      <GyeNyameSymbol className="gye-crest-emblem" />
+    </div>
+  )
+
+  if (!interactive || reduceMotion) {
+    return content
+  }
+
+  return (
+    <motion.div
+      className="gye-crest-motion"
+      whileHover={{ scale: 1.08, rotateY: 14, rotateX: -8, y: -2 }}
+      whileTap={{ scale: 0.94, rotateY: -6 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 20 }}
+      style={{ transformPerspective: 700, display: 'inline-grid', placeItems: 'center' }}
+    >
+      {content}
+    </motion.div>
+  )
+}
+
+/**
+ * Full-bleed Gye Nyame background design combining a radially masked Adinkra pattern,
+ * sacred concentric orbital rings, and a sculpted 3D floating centerpiece.
  */
 export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
   const reduceMotion = useReducedMotion()
@@ -33,24 +80,28 @@ export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
       className={`gye-nyame-bg${subtle ? ' subtle' : ''}`}
       aria-hidden="true"
     >
+      <div className="gye-nyame-aura" />
       <div className="gye-nyame-tile-layer" />
       <div className="gye-nyame-centerpiece">
+        <div className="gye-nyame-orbit-outer" />
+        <div className="gye-nyame-orbit-inner" />
         {reduceMotion ? (
           <GyeNyameSymbol className="gye-nyame-center-img" />
         ) : (
           <motion.div
             className="gye-nyame-float-wrap"
             animate={{
-              rotateY: [-6, 6, -6],
-              rotateX: [3, -3, 3],
-              scale: [0.98, 1.03, 0.98],
+              rotateY: [-10, 10, -10],
+              rotateX: [4, -4, 4],
+              y: [-6, 6, -6],
+              scale: [0.97, 1.04, 0.97],
             }}
             transition={{
               duration: 14,
               repeat: Infinity,
               ease: 'easeInOut',
             }}
-            style={{ transformPerspective: 900 }}
+            style={{ transformPerspective: 1000 }}
           >
             <GyeNyameSymbol className="gye-nyame-center-img" />
           </motion.div>

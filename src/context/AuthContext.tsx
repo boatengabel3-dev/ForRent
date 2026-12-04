@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from '../lib/supabase'
-import { isAdminConsoleAccessible } from '../lib/adminAccess'
 import type { Profile, Role } from '../lib/types'
 
 interface Auth {
@@ -21,8 +20,7 @@ const Ctx = createContext<Auth>({
   signOut: async () => {},
 })
 export const useAuth = () => useContext(Ctx)
-export const homeFor = (role?: Role | null) =>
-  role === 'admin' && isAdminConsoleAccessible() ? '/admin' : '/home'
+export const homeFor = (_role?: Role | null) => '/home'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)

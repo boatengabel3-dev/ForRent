@@ -5,10 +5,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowLeft } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth, homeFor } from '../../context/AuthContext'
 import { loginSchema } from '../../lib/validators'
 import { AuthArt, GoogleButton } from './Signup'
 import { Logo } from '../../components/Common'
+import { GyeNyameCrest } from '../../components/PaymentBrandMarks'
 
 export default function Login() {
   const nav = useNavigate()
@@ -25,11 +26,9 @@ export default function Login() {
     if (profile) {
       const from = loc.state?.from as string | undefined
       const target =
-        from && from.startsWith('/') && (!from.startsWith('/admin') || profile.role === 'admin')
+        from && from.startsWith('/') && !from.startsWith('/admin')
           ? from
-          : profile.role === 'admin'
-            ? '/admin'
-            : '/home'
+          : homeFor(profile.role)
       nav(target, { replace: true })
     }
   }, [profile, loc.state, nav])
@@ -65,7 +64,13 @@ export default function Login() {
             </div>
           </div>
 
-          <h2 style={{ fontSize: '2rem' }}>Log in</h2>
+          <div className="login-brand-head">
+            <div>
+              <span className="login-brand-kicker">ForRent Ghana</span>
+              <h2 style={{ fontSize: '2rem', margin: 0 }}>Log in</h2>
+            </div>
+            <GyeNyameCrest size={54} tone="gold" />
+          </div>
           {!isConfigured && (
             <p className="alert" style={{ marginBottom: '1rem' }}>
               Connect Supabase credentials in environment settings to sign in or register your

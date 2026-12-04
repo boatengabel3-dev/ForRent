@@ -13,7 +13,6 @@ import {
   LogOut,
   Receipt,
   RefreshCw,
-  ShieldCheck,
   Smartphone,
   Wallet,
 } from 'lucide-react'
@@ -38,7 +37,7 @@ import { ThemeToggle } from '../../components/ThemeToggle'
 import {
   ChannelLogos,
   GyeNyameBackground,
-  GyeNyameSymbol,
+  GyeNyameCrest,
   PaystackLogoMark,
 } from '../../components/PaymentBrandMarks'
 
@@ -341,7 +340,9 @@ export default function PayAccess() {
               <Stage3D stageKey="pay-unlocked">
                 <div className="pay-branded-card">
                   <div className="pay-brand-banner">
-                    <GyeNyameSymbol className="pay-brand-banner-watermark" />
+                    <div className="pay-brand-banner-crest" aria-hidden="true">
+                      <GyeNyameCrest size={78} interactive={false} tone="banner" />
+                    </div>
                     <div className="pay-brand-banner-top">
                       <div className="pay-brand-mark-row">
                         <span className="pay-brand-emblem">
@@ -349,7 +350,7 @@ export default function PayAccess() {
                         </span>
                         <div>
                           <div className="pay-brand-name">ForRent Access Pass</div>
-                          <div className="pay-brand-sub">Active Membership</div>
+                          <div className="pay-brand-sub">Active Membership · Gye Nyame Verified</div>
                         </div>
                       </div>
                       <span className="pay-brand-days">{daysLeft(subscription?.expires_at)}d left</span>
@@ -418,10 +419,10 @@ export default function PayAccess() {
                         </span>
                         <div>
                           <div className="pay-card-mini-title">ForRent Website Pass</div>
-                          <div className="pay-card-mini-sub">Ghana Rentals · Full Access</div>
+                          <div className="pay-card-mini-sub">Ghana Rentals · Protected Checkout</div>
                         </div>
                       </div>
-                      <ShieldCheck size={18} color="var(--gold-2)" aria-hidden="true" />
+                      <GyeNyameCrest size={48} tone="gold" />
                     </div>
 
                     <div className="pay-card-head">
@@ -520,7 +521,9 @@ export default function PayAccess() {
               <Stage3D stageKey="pay-summary">
                 <div className="pay-branded-card" aria-label="ForRent official payment summary">
                   <div className="pay-brand-banner">
-                    <GyeNyameSymbol className="pay-brand-banner-watermark" />
+                    <div className="pay-brand-banner-crest" aria-hidden="true">
+                      <GyeNyameCrest size={78} interactive={false} tone="banner" />
+                    </div>
                     <div className="pay-brand-banner-top">
                       <div className="pay-brand-mark-row">
                         <span className="pay-brand-emblem">
@@ -529,7 +532,7 @@ export default function PayAccess() {
                         <div>
                           <div className="pay-brand-name">ForRent Checkout Summary</div>
                           <div className="pay-brand-sub">
-                            {extending ? 'Pass Extension' : 'Full Website Access'}
+                            {extending ? 'Pass Extension · Ghana' : 'Full Website Access · Ghana'}
                           </div>
                         </div>
                       </div>

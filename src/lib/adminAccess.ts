@@ -19,12 +19,11 @@ export function isRestrictedAdminHost(hostname?: string): boolean {
   if (LOCAL_OR_PREVIEW_HOSTS.has(host)) return true
   if (host.endsWith('.local') || host.endsWith('.localhost')) return true
   if (host.startsWith('ais-dev-') || host.startsWith('ais-pre-')) return true
-  if (host.endsWith('.run.app')) return true
   if (host === 'aistudio.google.com' || host.endsWith('.aistudio.google.com')) return true
   if (host.endsWith('.webcontainer.io')) return true
 
-  // Also block when embedded inside an AI Studio iframe
-  if (!hostname && typeof window !== 'undefined') {
+  // Also block when actively embedded inside an AI Studio iframe
+  if (!hostname && typeof window !== 'undefined' && window.self !== window.top) {
     try {
       const ancestors = window.location.ancestorOrigins
       if (ancestors) {
@@ -36,12 +35,6 @@ export function isRestrictedAdminHost(hostname?: string): boolean {
           ) {
             return true
           }
-        }
-      }
-      if (document.referrer) {
-        const refHost = new URL(document.referrer).hostname.toLowerCase()
-        if (refHost === 'aistudio.google.com' || refHost.endsWith('.aistudio.google.com')) {
-          return true
         }
       }
     } catch {

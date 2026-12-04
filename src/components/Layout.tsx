@@ -22,11 +22,19 @@ import {
   ChevronRight,
   SlidersHorizontal,
   ShieldAlert,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react'
 import { useAuth, homeFor } from '../context/AuthContext'
 import { useEntitled, useNotifications } from '../lib/hooks'
 import { isConfigured } from '../lib/supabase'
-import { getAdminRestrictionReason, isAdminConsoleAccessible } from '../lib/adminAccess'
+import {
+  getAdminRestrictionReason,
+  getSupabaseHostLabel,
+  isAdminConsoleAccessible,
+  isRestrictedAdminHost,
+  isSupabaseUrlLive,
+} from '../lib/adminAccess'
 import { Logo, PageSkeleton, Kente } from './Common'
 import { GyeNyameBackground, GyeNyameSymbol } from './PaymentBrandMarks'
 import { Stage3D } from './Motion3D'
@@ -506,25 +514,85 @@ export function AccountShell({ section }: { section: 'account' | 'landlord' | 't
 }
 
 export function ProtectedRoute({ role }: { role: Role }) {
-  const { profile } = useAuth()
+  const { profile, session } = useAuth()
   if (role === 'admin' && !isAdminConsoleAccessible()) {
     const reason = getAdminRestrictionReason()
+    const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'unknown'
+    const hostOk = !isRestrictedAdminHost()
+    const supaOk = isConfigured && isSupabaseUrlLive()
+    const supaHost = getSupabaseHostLabel()
+    const roleOk = profile?.role === 'admin'
+
     return (
       <div className="container section">
         <div className="card admin-restricted-card stack">
-          <div className="row" style={{ gap: '.65rem' }}>
+          <div className="row" style={{ gap: '.65rem', alignItems: 'center' }}>
             <ShieldAlert size={24} color="var(--flag-red)" />
-            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Admin Console Unavailable</h1>
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Admin Console Access Check</h1>
           </div>
           <p className="muted" style={{ margin: 0 }}>
             {reason === 'supabase_disconnected'
-              ? 'The ForRent Admin Console requires an active connection to your live Supabase project so changes can be saved securely.'
-              : 'For security, the Admin Console is disabled on localhost and AI Studio preview URLs. Open your live deployed site connected to Supabase to manage listings, users, and settings.'}
+              ? 'The ForRent Admin Console exists at /admin, but requires an active connection to your live Supabase project so changes save securely.'
+              : 'The ForRent Admin Console (/admin) is intentionally locked on localhost and AI Studio preview URLs. Deploy to your live domain connected to Supabase to manage all 13 admin sections.'}
           </p>
-          <div className="row" style={{ marginTop: '.4rem' }}>
+
+          <div className="admin-diag-list">
+            <div className="admin-diag-row">
+              {hostOk ? <CheckCircle2 size={16} color="var(--ok)" /> : <XCircle size={16} color="var(--flag-red)" />}
+              <div>
+                <strong>1. Live Domain</strong>
+                <div className="small muted">
+                  Current host: <code>{currentHost}</code> {hostOk ? '(Allowed)' : '(Blocked: localhost / preview)'}
+                </div>
+              </div>
+            </div>
+            <div className="admin-diag-row">
+              {supaOk ? <CheckCircle2 size={16} color="var(--ok)" /> : <XCircle size={16} color="var(--flag-red)" />}
+              <div>
+                <strong>2. Live Supabase Project</strong>
+                <div className="small muted">
+                  {supaOk ? `Connected (${supaHost})` : 'Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY'}
+                </div>
+              </div>
+            </div>
+            <div className="admin-diag-row">
+              {roleOk ? <CheckCircle2 size={16} color="var(--ok)" /> : <XCircle size={16} color="var(--warn)" />}
+              <div>
+                <strong>3. Admin Account Role</strong>
+                <div className="small muted">
+                  {profile
+                    ? `${profile.email} · current role: ${profile.role}`
+                    : session
+                      ? `${session.user.email} · profile missing in public.profiles`
+                      : 'Not signed in yet'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="small" style={{ fontWeight: 700, marginBottom: '.4rem' }}>
+              Available Admin Console Modules on Live Deployment:
+            </div>
+            <div className="admin-module-grid">
+              {ADMIN_NAV.map((item) => (
+                <span key={item.to} className="admin-module-chip">
+                  <item.icon size={13} />
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="row" style={{ marginTop: '.3rem' }}>
             <Link to={profile ? '/home' : '/'} className="btn btn-primary btn-sm">
               {profile ? 'Return to Website' : 'Back to Welcome'}
             </Link>
+            {!profile && (
+              <Link to="/login" className="btn btn-ghost btn-sm">
+                Sign In
+              </Link>
+            )}
           </div>
         </div>
       </div>

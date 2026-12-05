@@ -59,9 +59,13 @@ async function callServerPaystack<T>(endpoint: '/api/paystack/initialize' | '/ap
   })
   const json = (await res.json().catch(() => null)) as any
   if (!res.ok) {
-    if (res.status === 503 && json?.code === 'EDGE_AND_SERVER_UNAVAILABLE') {
+    if (
+      res.status === 405 ||
+      res.status === 404 ||
+      (res.status === 503 && json?.code === 'EDGE_AND_SERVER_UNAVAILABLE')
+    ) {
       throw new Error(
-        'Payment Edge Function could not be reached. Deploy your Supabase Edge Functions (initialize-payment & verify-payment) with PAYSTACK_SECRET_KEY set in Supabase Secrets.',
+        'Paystack checkout is not configured yet. Deploy the Supabase Edge Functions (initialize-payment & verify-payment) with PAYSTACK_SECRET_KEY in Supabase Secrets, or run the Node server with PAYSTACK_SECRET_KEY and SUPABASE_SERVICE_ROLE_KEY set.',
       )
     }
     throw new Error(json?.error || `Payment request failed (${res.status})`)
@@ -181,7 +185,7 @@ export async function startCheckout(
     channels: options?.channels,
   })
 
-  if (typeof init.access_code === 'string' && init.access_code.trim()) {
+  if (init && typeof init.access_code === 'string' && init.access_code.trim()) {
     await new Promise<void>((resolve, reject) => {
       openPaystackInline(init.access_code!, {
         onSuccess: async (ref) => {
@@ -197,7 +201,11 @@ export async function startCheckout(
           resolve()
         },
         onError: (msg) => {
-          if (init.authorization_url && (msg.includes('access_code') || msg.includes('null'))) {
+          const lower = String(msg ?? '').toLowerCase()
+          if (
+            init.authorization_url &&
+            (lower.includes('access_code') || lower.includes('null') || lower.includes('undefined'))
+          ) {
             openHostedPaystack(init.authorization_url)
             resolve()
             return

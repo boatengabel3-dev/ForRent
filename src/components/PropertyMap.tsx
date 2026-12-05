@@ -10,11 +10,21 @@ import {
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps'
-import { Compass, ExternalLink, MapPin, Navigation, Search, Sparkles } from 'lucide-react'
+import {
+  Calendar,
+  Compass,
+  ExternalLink,
+  MapPin,
+  Navigation,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { apiJson } from '../lib/aiClient'
 import { GHANA_LANDMARKS } from '../lib/constants'
 import { extractRentPeriod, ghs, haversineKm, rentPeriodUnit } from '../lib/format'
+import { getCityImage } from '../lib/media'
 import type { PropertyCardData } from '../lib/types'
 
 export const MAPS_API_KEY = (
@@ -54,7 +64,13 @@ interface MarkerWithRefProps {
   children?: React.ReactNode
 }
 
-function AdvancedMarkerWithRef({ position, title, zIndex, onMarkerClick, children }: MarkerWithRefProps) {
+function AdvancedMarkerWithRef({
+  position,
+  title,
+  zIndex,
+  onMarkerClick,
+  children,
+}: MarkerWithRefProps) {
   const [markerRef, marker] = useAdvancedMarkerRef()
   return (
     <AdvancedMarker
@@ -71,7 +87,15 @@ function AdvancedMarkerWithRef({ position, title, zIndex, onMarkerClick, childre
   )
 }
 
-function CameraController({ centerLat, centerLng, zoom }: { centerLat: number; centerLng: number; zoom: number }) {
+function CameraController({
+  centerLat,
+  centerLng,
+  zoom,
+}: {
+  centerLat: number
+  centerLng: number
+  zoom: number
+}) {
   const map = useMap()
   useEffect(() => {
     if (!map) return
@@ -149,14 +173,20 @@ function RoutePreview({
         const route = routes[0]
         const newPolylines = route.createPolylines()
         newPolylines.forEach((polyline: google.maps.Polyline) => {
-          polyline.setOptions({ strokeColor: '#123C32', strokeOpacity: 0.9, strokeWeight: 5 })
+          polyline.setOptions({ strokeColor: '#E5BA58', strokeOpacity: 0.92, strokeWeight: 5 })
           polyline.setMap(map)
         })
         polylinesRef.current = newPolylines
         if (route.viewport) map.fitBounds(route.viewport)
 
-        const distKm = typeof route.distanceMeters === 'number' ? (route.distanceMeters / 1000).toFixed(1) + ' km' : ''
-        const mins = typeof route.durationMillis === 'number' ? Math.max(1, Math.round(route.durationMillis / 60000)) + ' min' : ''
+        const distKm =
+          typeof route.distanceMeters === 'number'
+            ? (route.distanceMeters / 1000).toFixed(1) + ' km'
+            : ''
+        const mins =
+          typeof route.durationMillis === 'number'
+            ? Math.max(1, Math.round(route.durationMillis / 60000)) + ' min'
+            : ''
         onSummaryRef.current(distKm || mins ? { distanceText: distKm, durationText: mins } : null)
       })
       .catch(() => {
@@ -289,7 +319,11 @@ function GhanaPlaceSearchBox({
         />
       </div>
       {busy && <div className="small muted" style={{ marginTop: '.25rem' }}>Searching Ghana places…</div>}
-      {err && <div className="small muted" style={{ marginTop: '.25rem' }}>Place suggestions unavailable; choose a landmark below.</div>}
+      {err && (
+        <div className="small muted" style={{ marginTop: '.25rem' }}>
+          Place suggestions unavailable; choose a landmark below.
+        </div>
+      )}
       {suggestions.length > 0 && (
         <ul className="gmp-suggestions" role="listbox" aria-label="Ghana location suggestions">
           {suggestions.slice(0, 5).map((s) => {
@@ -310,17 +344,119 @@ function GhanaPlaceSearchBox({
   )
 }
 
+function MapStrip({
+  pins,
+  selectedId,
+  onSelect,
+  onBookViewing,
+}: {
+  pins: { prop: PropertyCardData; dist: number | null }[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onBookViewing?: (p: PropertyCardData) => void
+}) {
+  if (!pins.length) return null
+  return (
+    <div className="lg-map-strip" role="region" aria-label="Properties on map">
+      {pins.map(({ prop, dist }) => {
+        const active = selectedId === prop.id
+        const img = prop.cover_url || getCityImage(prop.city)
+        return (
+          <div
+            key={prop.id}
+            className={`lg-map-strip-card${active ? ' active' : ''}`}
+            onClick={() => onSelect(prop.id)}
+            style={{ cursor: 'pointer' }}
+          >
+            <div className="lg-map-strip-img">
+              <img src={img} alt={prop.title} loading="lazy" referrerPolicy="no-referrer" />
+            </div>
+            <div className="stack" style={{ gap: '.18rem', minWidth: 0 }}>
+              <div className="row" style={{ gap: '.3rem', flexWrap: 'nowrap' }}>
+                {prop.landlord_verified && (
+                  <span className="badge ok" style={{ padding: '.12rem .42rem', fontSize: '.66rem' }}>
+                    <ShieldCheck size={10} /> Verified
+                  </span>
+                )}
+                {dist !== null && (
+                  <span className="small" style={{ fontSize: '.68rem', color: 'rgba(247,246,241,0.68)' }}>
+                    ~{dist.toFixed(1)} km
+                  </span>
+                )}
+              </div>
+              <strong
+                style={{
+                  fontSize: '.84rem',
+                  color: '#FFFFFF',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {prop.title}
+              </strong>
+              <span
+                style={{
+                  fontSize: '.74rem',
+                  color: 'rgba(247,246,241,0.68)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {[prop.neighbourhood, prop.city].filter(Boolean).join(', ')}
+              </span>
+              <div className="row between" style={{ gap: '.35rem', marginTop: '.12rem' }}>
+                <span style={{ fontWeight: 800, fontSize: '.84rem', color: '#E5BA58' }}>
+                  {ghs(prop.monthly_rent)}
+                  <small style={{ fontWeight: 500, color: 'rgba(247,246,241,0.65)' }}>
+                    /{rentPeriodUnit(extractRentPeriod(prop)).slice(0, 2)}
+                  </small>
+                </span>
+                {onBookViewing ? (
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-sm"
+                    style={{ minHeight: 28, padding: '.18rem .55rem', fontSize: '.72rem' }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onBookViewing(prop)
+                    }}
+                  >
+                    <Calendar size={11} /> Book
+                  </button>
+                ) : (
+                  <Link
+                    to={`/properties/${prop.id}`}
+                    className="btn btn-ghost btn-sm"
+                    style={{ minHeight: 28, padding: '.18rem .55rem', fontSize: '.72rem' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    View
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ExplorePropertyMap({
   properties,
   landmarkCenter,
   onLandmarkChange,
+  onBookViewing,
 }: {
   properties: PropertyCardData[]
   landmarkCenter: { name: string; lat: number; lng: number } | null
   onLandmarkChange: (lm: { name: string; lat: number; lng: number } | null) => void
+  onBookViewing?: (p: PropertyCardData) => void
 }) {
   const { setMapsQuotaIssue } = useAccessibility()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(properties[0]?.id ?? null)
   const [selectedMarker, setSelectedMarker] = useState<AdvancedMarkerInstance | null>(null)
 
   const pins = properties.map((p) => {
@@ -333,30 +469,155 @@ export function ExplorePropertyMap({
     return { prop: p, lat, lng, approx, dist }
   })
 
-  const selectedPin = pins.find((x) => x.prop.id === selectedId) ?? null
-  const center = landmarkCenter ?? (pins[0] ? { lat: pins[0].lat, lng: pins[0].lng } : ACCRA_DEFAULT)
+  const selectedPin = pins.find((x) => x.prop.id === selectedId) ?? pins[0] ?? null
+  const center =
+    landmarkCenter ?? (pins[0] ? { lat: pins[0].lat, lng: pins[0].lng } : ACCRA_DEFAULT)
+
+  // Normalized coordinates for dark-emerald & gold-artery interactive vector canvas
+  const vectorPinPositions = (() => {
+    if (!pins.length) return []
+    const lats = pins.map((p) => p.lat)
+    const lngs = pins.map((p) => p.lng)
+    const minLat = Math.min(...lats)
+    const maxLat = Math.max(...lats)
+    const minLng = Math.min(...lngs)
+    const maxLng = Math.max(...lngs)
+    const latSpan = Math.max(0.08, maxLat - minLat)
+    const lngSpan = Math.max(0.08, maxLng - minLng)
+
+    return pins.map((p, idx) => {
+      const spreadX =
+        maxLng - minLng < 0.005
+          ? 20 + ((idx * 23) % 60)
+          : 16 + ((p.lng - minLng) / lngSpan) * 68
+      const spreadY =
+        maxLat - minLat < 0.005
+          ? 22 + ((idx * 19) % 52)
+          : 18 + (1 - (p.lat - minLat) / latSpan) * 58
+      return { ...p, leftPct: Math.min(86, Math.max(12, spreadX)), topPct: Math.min(78, Math.max(16, spreadY)) }
+    })
+  })()
 
   if (!MAPS_API_KEY) {
     return (
-      <div className="card flat stack">
-        <div className="alert">Interactive Google Maps preview requires a Maps API key in environment secrets.</div>
-        <div className="chips">
-          {GHANA_LANDMARKS.map((lm) => (
+      <div className="card flat stack gmp-explore-box">
+        <div className="gmp-controls-row" style={{ justifyContent: 'space-between' }}>
+          <div className="row" style={{ gap: '.45rem' }}>
+            <Compass size={17} color="#E5BA58" />
+            <strong style={{ color: '#FFFFFF', fontSize: '.96rem' }}>
+              Interactive Ghana Map{landmarkCenter ? ` · Near ${landmarkCenter.name}` : ''}
+            </strong>
+          </div>
+          {landmarkCenter && (
             <button
-              key={lm.id}
               type="button"
-              className="chip"
-              style={{
-                cursor: 'pointer',
-                background: landmarkCenter?.name === lm.name ? 'var(--gold)' : undefined,
-                color: landmarkCenter?.name === lm.name ? 'var(--forest)' : undefined,
-              }}
-              onClick={() => onLandmarkChange(landmarkCenter?.name === lm.name ? null : lm)}
+              className="btn btn-ghost btn-sm"
+              onClick={() => onLandmarkChange(null)}
             >
-              {lm.name}
+              Reset focus
             </button>
-          ))}
+          )}
         </div>
+
+        <div className="gmp-map-canvas" style={{ position: 'relative' }}>
+          {/* Dark-Emerald & Gold Artery Stylized Ghana Map */}
+          <svg
+            viewBox="0 0 800 420"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+          >
+            <defs>
+              <radialGradient id="ghMapGlow" cx="52%" cy="46%" r="58%">
+                <stop offset="0%" stopColor="rgba(229,186,88,0.16)" />
+                <stop offset="60%" stopColor="rgba(18,52,39,0.45)" />
+                <stop offset="100%" stopColor="rgba(8,19,15,0.95)" />
+              </radialGradient>
+            </defs>
+            <rect width="800" height="420" fill="#0B1B15" />
+            <rect width="800" height="420" fill="url(#ghMapGlow)" />
+            <path d="M-20 340 Q 220 290, 430 330 T 830 285 L 830 430 L -20 430 Z" fill="rgba(195,148,55,0.22)" />
+            <path d="M-10 342 Q 220 292, 430 332 T 825 288" fill="none" stroke="rgba(246,226,153,0.45)" strokeWidth="2.4" />
+            <path d="M80 40 C 210 130, 360 155, 730 95" fill="none" stroke="rgba(229,186,88,0.48)" strokeWidth="2.5" />
+            <path d="M40 235 C 240 205, 480 245, 760 185" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.9" />
+            <path d="M310 10 C 335 140, 355 260, 380 410" fill="none" stroke="rgba(229,186,88,0.36)" strokeWidth="2" />
+            <path d="M530 20 C 510 140, 495 250, 560 390" fill="none" stroke="rgba(229,186,88,0.28)" strokeWidth="1.6" />
+            <path d="M160 320 C 260 220, 420 120, 650 38" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.2" />
+            <path d="M130 95 Q 250 110, 390 80 T 680 120" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+          </svg>
+
+          {vectorPinPositions.map(({ prop, approx, leftPct, topPct }) => {
+            const active = selectedPin?.prop.id === prop.id
+            return (
+              <button
+                key={prop.id}
+                type="button"
+                className={`gmp-price-pin${active ? ' active' : ''}${approx ? ' approx' : ''}`}
+                style={{
+                  position: 'absolute',
+                  left: `${leftPct}%`,
+                  top: `${topPct}%`,
+                  transform: `translate(-50%, -50%) scale(${active ? 1.12 : 1})`,
+                  zIndex: active ? 20 : 5,
+                }}
+                onClick={() => setSelectedId(prop.id)}
+              >
+                {ghs(prop.monthly_rent)}
+              </button>
+            )
+          })}
+
+          {selectedPin && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '.85rem',
+                left: '.85rem',
+                zIndex: 25,
+                padding: '.45rem .8rem',
+                borderRadius: '999px',
+                background: 'rgba(8, 19, 15, 0.78)',
+                backdropFilter: 'blur(16px)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                color: '#F7F6F1',
+                fontSize: '.78rem',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '.4rem',
+              }}
+            >
+              <MapPin size={13} color="#E5BA58" />
+              <span>
+                {selectedPin.prop.neighbourhood || selectedPin.prop.city} · {selectedPin.prop.region}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="filter-pills-row" style={{ marginBottom: 0 }}>
+          {GHANA_LANDMARKS.map((lm) => {
+            const on = landmarkCenter?.name === lm.name
+            return (
+              <button
+                key={lm.id}
+                type="button"
+                className={`filter-pill${on ? ' active' : ''}`}
+                onClick={() => onLandmarkChange(on ? null : lm)}
+              >
+                <MapPin size={12} />
+                {lm.name}
+              </button>
+            )
+          })}
+        </div>
+
+        <MapStrip
+          pins={pins}
+          selectedId={selectedPin?.prop.id ?? null}
+          onSelect={(id) => setSelectedId(id)}
+          onBookViewing={onBookViewing}
+        />
       </div>
     )
   }
@@ -404,14 +665,22 @@ export function ExplorePropertyMap({
         <div className="gmp-map-canvas">
           <GoogleMap
             mapId="DEMO_MAP_ID"
+            colorScheme="DARK"
             defaultCenter={center}
             defaultZoom={landmarkCenter ? 13 : 11}
             gestureHandling="greedy"
             internalUsageAttributionIds={ATTRIBUTION_IDS}
           >
-            <CameraController centerLat={center.lat} centerLng={center.lng} zoom={landmarkCenter ? 13 : 11} />
+            <CameraController
+              centerLat={center.lat}
+              centerLng={center.lng}
+              zoom={landmarkCenter ? 13 : 11}
+            />
             {landmarkCenter && (
-              <AdvancedMarker position={{ lat: landmarkCenter.lat, lng: landmarkCenter.lng }} title={landmarkCenter.name}>
+              <AdvancedMarker
+                position={{ lat: landmarkCenter.lat, lng: landmarkCenter.lng }}
+                title={landmarkCenter.name}
+              >
                 <Pin background="#D4A84F" borderColor="#123C32" glyphColor="#123C32" />
               </AdvancedMarker>
             )}
@@ -426,7 +695,9 @@ export function ExplorePropertyMap({
                   setSelectedMarker(marker)
                 }}
               >
-                <div className={`gmp-price-pin${selectedId === prop.id ? ' active' : ''}${approx ? ' approx' : ''}`}>
+                <div
+                  className={`gmp-price-pin${selectedId === prop.id ? ' active' : ''}${approx ? ' approx' : ''}`}
+                >
                   <span>{ghs(prop.monthly_rent)}</span>
                 </div>
               </AdvancedMarkerWithRef>
@@ -437,10 +708,13 @@ export function ExplorePropertyMap({
                 <div className="gmp-infowindow">
                   <strong>{selectedPin.prop.title}</strong>
                   <div className="small">
-                    {[selectedPin.prop.neighbourhood, selectedPin.prop.city].filter(Boolean).join(', ')}
+                    {[selectedPin.prop.neighbourhood, selectedPin.prop.city]
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                   <div style={{ fontWeight: 700, color: '#123C32', margin: '.25rem 0' }}>
-                    {ghs(selectedPin.prop.monthly_rent)} / {rentPeriodUnit(extractRentPeriod(selectedPin.prop))}
+                    {ghs(selectedPin.prop.monthly_rent)} /{' '}
+                    {rentPeriodUnit(extractRentPeriod(selectedPin.prop))}
                   </div>
                   {selectedPin.approx && (
                     <div className="small" style={{ color: '#6F756F' }}>
@@ -452,7 +726,11 @@ export function ExplorePropertyMap({
                       ~{selectedPin.dist.toFixed(1)} km from {landmarkCenter?.name}
                     </div>
                   )}
-                  <Link className="btn btn-primary btn-sm" to={`/properties/${selectedPin.prop.id}`} style={{ marginTop: '.45rem' }}>
+                  <Link
+                    className="btn btn-primary btn-sm"
+                    to={`/properties/${selectedPin.prop.id}`}
+                    style={{ marginTop: '.45rem' }}
+                  >
                     View listing
                   </Link>
                 </div>
@@ -460,8 +738,17 @@ export function ExplorePropertyMap({
             )}
           </GoogleMap>
         </div>
+
+        <MapStrip
+          pins={pins}
+          selectedId={selectedPin?.prop.id ?? null}
+          onSelect={(id) => setSelectedId(id)}
+          onBookViewing={onBookViewing}
+        />
+
         <p className="small muted" style={{ margin: 0 }}>
-          Map pins marked with dashed outlines show approximate neighbourhood locations when exact coordinates are hidden or not supplied by the landlord.
+          Map pins marked with dashed outlines show approximate neighbourhood locations when exact
+          coordinates are hidden or not supplied by the landlord.
         </p>
       </APIProvider>
     </div>
@@ -476,9 +763,16 @@ export function PropertyDetailMap({ p }: { p: any }) {
   const targetLng = exact ? Number(p.longitude) : fallback?.lng ?? ACCRA_DEFAULT.lng
   const isApprox = !exact || !p.entitled
 
-  const [commuteTarget, setCommuteTarget] = useState<{ name: string; lat: number; lng: number } | null>(null)
+  const [commuteTarget, setCommuteTarget] = useState<{
+    name: string
+    lat: number
+    lng: number
+  } | null>(null)
   const [travelMode, setTravelMode] = useState<'DRIVING' | 'WALKING' | 'TRANSIT'>('DRIVING')
-  const [routeSummary, setRouteSummary] = useState<{ distanceText: string; durationText: string } | null>(null)
+  const [routeSummary, setRouteSummary] = useState<{
+    distanceText: string
+    durationText: string
+  } | null>(null)
   const [nearbyBusy, setNearbyBusy] = useState(false)
   const [nearbyError, setNearbyError] = useState('')
   const [nearbyData, setNearbyData] = useState<{
@@ -490,7 +784,9 @@ export function PropertyDetailMap({ p }: { p: any }) {
     setNearbyBusy(true)
     setNearbyError('')
     try {
-      const areaName = [p.neighbourhood, p.district, p.city, p.region, 'Ghana'].filter(Boolean).join(', ')
+      const areaName = [p.neighbourhood, p.district, p.city, p.region, 'Ghana']
+        .filter(Boolean)
+        .join(', ')
       const res = await apiJson('/api/ai/maps-assistant', {
         body: {
           prompt: `Around ${areaName}: find ${topic} (transport / trotro stations, schools, clinics/hospitals, markets, and safety notes).`,
@@ -519,7 +815,12 @@ export function PropertyDetailMap({ p }: { p: any }) {
               : 'Pinned property location.'}
           </p>
         </div>
-        <a className="btn btn-ghost btn-sm" href={externalDirectionsUrl} target="_blank" rel="noreferrer">
+        <a
+          className="btn btn-ghost btn-sm"
+          href={externalDirectionsUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
           <Navigation size={14} /> Open directions
           <ExternalLink size={12} />
         </a>
@@ -576,6 +877,7 @@ export function PropertyDetailMap({ p }: { p: any }) {
           <div className="gmp-map-canvas small-map">
             <GoogleMap
               mapId="DEMO_MAP_ID"
+              colorScheme="DARK"
               defaultCenter={{ lat: targetLat, lng: targetLng }}
               defaultZoom={p.entitled && exact ? 15 : 13}
               gestureHandling="greedy"
@@ -586,7 +888,10 @@ export function PropertyDetailMap({ p }: { p: any }) {
               </AdvancedMarker>
               {commuteTarget && (
                 <>
-                  <AdvancedMarker position={{ lat: commuteTarget.lat, lng: commuteTarget.lng }} title={commuteTarget.name}>
+                  <AdvancedMarker
+                    position={{ lat: commuteTarget.lat, lng: commuteTarget.lng }}
+                    title={commuteTarget.name}
+                  >
                     <Pin background="#D4A84F" borderColor="#123C32" glyphColor="#123C32" />
                   </AdvancedMarker>
                   <RoutePreview
@@ -605,8 +910,8 @@ export function PropertyDetailMap({ p }: { p: any }) {
       ) : (
         <div className="card flat">
           <p className="small muted" style={{ margin: 0 }}>
-            Area: {[p.neighbourhood, p.district, p.city, p.region].filter(Boolean).join(', ')} ({targetLat.toFixed(3)},{' '}
-            {targetLng.toFixed(3)})
+            Area: {[p.neighbourhood, p.district, p.city, p.region].filter(Boolean).join(', ')} (
+            {targetLat.toFixed(3)}, {targetLng.toFixed(3)})
           </p>
         </div>
       )}
@@ -618,17 +923,19 @@ export function PropertyDetailMap({ p }: { p: any }) {
             Nearby Transport, Markets & Essentials (Google Maps Grounded)
           </strong>
           <div className="row">
-            {['trotro stops & transport', 'schools & hospitals', 'markets & supermarkets'].map((topic) => (
-              <button
-                key={topic}
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={nearbyBusy}
-                onClick={() => void askMapsGrounding(topic)}
-              >
-                {topic.split(' ')[0]}
-              </button>
-            ))}
+            {['trotro stops & transport', 'schools & hospitals', 'markets & supermarkets'].map(
+              (topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={nearbyBusy}
+                  onClick={() => void askMapsGrounding(topic)}
+                >
+                  {topic.split(' ')[0]}
+                </button>
+              )
+            )}
           </div>
         </div>
         {nearbyBusy && <p className="small muted">Checking Google Maps places nearby…</p>}
@@ -641,17 +948,27 @@ export function PropertyDetailMap({ p }: { p: any }) {
             {nearbyData.mapSources.length > 0 && (
               <div className="gmp-sources-grid">
                 {nearbyData.mapSources.map((src, idx) => (
-                  <a key={`${src.uri}-${idx}`} href={src.uri} target="_blank" rel="noreferrer" className="gmp-source-card">
+                  <a
+                    key={`${src.uri}-${idx}`}
+                    href={src.uri}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gmp-source-card"
+                  >
                     <strong>
                       <MapPin size={13} /> {src.title}
                     </strong>
-                    {src.reviewSnippets?.[0] && <span className="small muted">{src.reviewSnippets[0]}</span>}
+                    {src.reviewSnippets?.[0] && (
+                      <span className="small muted">{src.reviewSnippets[0]}</span>
+                    )}
                     <span className="small">Open on Google Maps →</span>
                   </a>
                 ))}
               </div>
             )}
-            <span className="hint">Grounded via Google Maps. Verify exact distances and conditions in person.</span>
+            <span className="hint">
+              Grounded via Google Maps. Verify exact distances and conditions in person.
+            </span>
           </div>
         )}
       </div>
@@ -671,7 +988,8 @@ export function LandlordLocationPicker({
   onPick: (coords: { lat: number; lng: number; suggestedAddress?: string }) => void
 }) {
   const { setMapsQuotaIssue } = useAccessibility()
-  const hasPin = lat !== '' && lng !== '' && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng))
+  const hasPin =
+    lat !== '' && lng !== '' && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng))
   const fallbackCenter = cityCoordsFor(city) ?? ACCRA_DEFAULT
   const center = hasPin ? { lat: Number(lat), lng: Number(lng) } : fallbackCenter
 
@@ -688,11 +1006,18 @@ export function LandlordLocationPicker({
       >
         <GhanaPlaceSearchBox
           placeholder="Search street, area, or landmark in Ghana to jump the pin"
-          onSelectPlace={(pl) => onPick({ lat: Number(pl.lat.toFixed(6)), lng: Number(pl.lng.toFixed(6)), suggestedAddress: pl.address })}
+          onSelectPlace={(pl) =>
+            onPick({
+              lat: Number(pl.lat.toFixed(6)),
+              lng: Number(pl.lng.toFixed(6)),
+              suggestedAddress: pl.address,
+            })
+          }
         />
         <div className="gmp-map-canvas small-map">
           <GoogleMap
             mapId="DEMO_MAP_ID"
+            colorScheme="DARK"
             defaultCenter={center}
             defaultZoom={hasPin ? 15 : 12}
             gestureHandling="greedy"
@@ -700,19 +1025,27 @@ export function LandlordLocationPicker({
             onClick={(ev) => {
               const ll = ev.detail.latLng
               if (ll) {
-                onPick({ lat: Number(ll.lat.toFixed(6)), lng: Number(ll.lng.toFixed(6)) })
+                onPick({
+                  lat: Number(ll.lat.toFixed(6)),
+                  lng: Number(ll.lng.toFixed(6)),
+                })
               }
             }}
           >
             <CameraController centerLat={center.lat} centerLng={center.lng} zoom={hasPin ? 15 : 12} />
             {hasPin && (
-              <AdvancedMarker position={{ lat: Number(lat), lng: Number(lng) }} title="Property location">
+              <AdvancedMarker
+                position={{ lat: Number(lat), lng: Number(lng) }}
+                title="Property location"
+              >
                 <Pin background="#123C32" borderColor="#D4A84F" glyphColor="#D4A84F" />
               </AdvancedMarker>
             )}
           </GoogleMap>
         </div>
-        <span className="hint">Tap anywhere on the map or search an area above to set your property coordinates accurately.</span>
+        <span className="hint">
+          Tap anywhere on the map or search an area above to set your property coordinates accurately.
+        </span>
       </APIProvider>
     </div>
   )

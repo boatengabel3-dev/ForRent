@@ -214,7 +214,7 @@ export default function PayAccess() {
       })
       setActiveTx(init)
 
-      if (typeof init.access_code === 'string' && init.access_code.trim()) {
+      if (init && typeof init.access_code === 'string' && init.access_code.trim()) {
         setStage('pending_checkout')
         openPaystackInline(init.access_code, {
           onSuccess: (ref) => {
@@ -226,7 +226,11 @@ export default function PayAccess() {
           },
           onError: (msg) => {
             setStage('pending_checkout')
-            if (init.authorization_url && (msg.includes('access_code') || msg.includes('null'))) {
+            const lower = String(msg ?? '').toLowerCase()
+            if (
+              init.authorization_url &&
+              (lower.includes('access_code') || lower.includes('null') || lower.includes('undefined'))
+            ) {
               openHostedPaystack(init.authorization_url)
               toast('Opened Paystack checkout page. Verify below once finished.')
               return

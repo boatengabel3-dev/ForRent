@@ -1,15 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { FALLBACK_LANGUAGES, type LanguageCapability } from '../lib/aiClient'
 
-export type TextScale = 'normal' | 'large' | 'xl'
-
 interface AccessibilityState {
   language: string
   setLanguage: (code: string) => void
   currentLanguage: LanguageCapability
   languages: LanguageCapability[]
-  textScale: TextScale
-  setTextScale: (s: TextScale) => void
   reducedMotion: boolean
   setReducedMotion: (v: boolean) => void
   aiConfigured: boolean
@@ -22,8 +18,6 @@ const Ctx = createContext<AccessibilityState>({
   setLanguage: () => {},
   currentLanguage: FALLBACK_LANGUAGES[0],
   languages: FALLBACK_LANGUAGES,
-  textScale: 'normal',
-  setTextScale: () => {},
   reducedMotion: false,
   setReducedMotion: () => {},
   aiConfigured: true,
@@ -34,13 +28,12 @@ const Ctx = createContext<AccessibilityState>({
 export const useAccessibility = () => useContext(Ctx)
 
 const LANG_KEY = 'forrent_language'
-const SCALE_KEY = 'forrent_text_scale'
+const LEGACY_SCALE_KEY = 'forrent_text_scale'
 const MOTION_KEY = 'forrent_reduced_motion'
 
 export function AccessibilityProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<string>(() => localStorage.getItem(LANG_KEY) || 'en')
   const [languages, setLanguages] = useState<LanguageCapability[]>(FALLBACK_LANGUAGES)
-  const [textScale, setTextScaleState] = useState<TextScale>(() => (localStorage.getItem(SCALE_KEY) as TextScale) || 'normal')
   const [reducedMotion, setReducedMotionState] = useState<boolean>(() => localStorage.getItem(MOTION_KEY) === '1')
   const [aiConfigured, setAiConfigured] = useState<boolean>(true)
   const [mapsQuotaIssue, setMapsQuotaIssue] = useState<string | null>(null)
@@ -53,6 +46,18 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
         if (typeof data?.aiConfigured === 'boolean') setAiConfigured(data.aiConfigured)
       })
       .catch(() => {})
+  }, [])
+
+  // Ensure any previously stored custom text scale is reset cleanly to 100%
+  useEffect(() => {
+    const root = document.documentElement
+    delete root.dataset.textScale
+    root.style.fontSize = ''
+    try {
+      localStorage.removeItem(LEGACY_SCALE_KEY)
+    } catch {
+      // ignore storage errors
+    }
   }, [])
 
   // Two-tier Maps Demo quota / auth failure listener (Case A)
@@ -77,13 +82,6 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement
-    root.dataset.textScale = textScale
-    root.style.fontSize = textScale === 'xl' ? '120%' : textScale === 'large' ? '110%' : '100%'
-    localStorage.setItem(SCALE_KEY, textScale)
-  }, [textScale])
-
-  useEffect(() => {
-    const root = document.documentElement
     if (reducedMotion) root.dataset.reducedMotion = 'true'
     else delete root.dataset.reducedMotion
     localStorage.setItem(MOTION_KEY, reducedMotion ? '1' : '0')
@@ -103,8 +101,6 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
         setLanguage,
         currentLanguage,
         languages,
-        textScale,
-        setTextScale: setTextScaleState,
         reducedMotion,
         setReducedMotion: setReducedMotionState,
         aiConfigured,

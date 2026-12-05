@@ -73,22 +73,52 @@ export function findLanguage(code?: string): LanguageCapability {
   return GHANA_LANGUAGES.find((l) => l.code === code || l.bcp47 === code) ?? GHANA_LANGUAGES[0]
 }
 
+let cachedAi: { key: string; client: GoogleGenAI } | null = null
+let cachedLiveAi: { key: string; client: GoogleGenAI } | null = null
+
 export function getAiClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim()
   if (!apiKey) return null
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  })
+  if (!cachedAi || cachedAi.key !== apiKey) {
+    cachedAi = {
+      key: apiKey,
+      client: new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+    }
+  }
+  return cachedAi.client
+}
+
+// Live API (BidiGenerateContent) requires v1beta because @google/genai >= 3.0.0 defaults to v1.
+export function getLiveAiClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim()
+  if (!apiKey) return null
+  if (!cachedLiveAi || cachedLiveAi.key !== apiKey) {
+    cachedLiveAi = {
+      key: apiKey,
+      client: new GoogleGenAI({
+        apiKey,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+    }
+  }
+  return cachedLiveAi.client
 }
 
 export const AI_MODELS = {
-  liveAssistant: 'gemini-3.8-live',
-  liveTranslate: 'gemini-3.5-live-translate-preview',
+  liveAssistant: 'gemini-4-live',
+  liveTranslate: 'gemini-4-live-translate',
   transcribeLive: 'gemini-3.5-transcribe-live',
   transcribeFile: 'gemini-3.5-transcribe',
   textReasoning: 'gemini-4-hydrogen',

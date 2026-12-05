@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BellRing, BellOff } from 'lucide-react'
+import { BellRing, BellOff, CheckCheck, Compass, Wallet } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../lib/hooks'
@@ -14,6 +15,7 @@ export default function Notifications() {
   const qc = useQueryClient()
   const push = usePushNotifications()
   const [pushFeedback, setPushFeedback] = useState('')
+  const [filter, setFilter] = useState<'all' | 'unread'>('all')
 
   const mark = useMutation({
     mutationFn: async (id?: string) => {
@@ -46,7 +48,9 @@ export default function Notifications() {
   }
 
   if (q.isLoading) return <TableSkeleton rows={4} cols={2} />
-  const list = q.data ?? []
+  const list = (q.data ?? []) as any[]
+  const unreadCount = list.filter((n) => !n.is_read).length
+  const visible = filter === 'unread' ? list.filter((n) => !n.is_read) : list
 
   return (
     <div className="stack">
@@ -97,35 +101,84 @@ export default function Notifications() {
         </div>
       )}
 
-      <div className="row between">
-        <p className="muted" style={{ margin: 0 }}>
-          {list.filter((n: any) => !n.is_read).length} unread
-        </p>
-        <button className="btn btn-ghost btn-sm" onClick={() => mark.mutate(undefined)}>
+      <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+        <div className="segmented-tabs" role="group" aria-label="Filter notifications">
+          <button
+            type="button"
+            className={`seg-tab${filter === 'all' ? ' active' : ''}`}
+            onClick={() => setFilter('all')}
+          >
+            All ({list.length})
+          </button>
+          <button
+            type="button"
+            className={`seg-tab${filter === 'unread' ? ' active' : ''}`}
+            onClick={() => setFilter('unread')}
+          >
+            Unread ({unreadCount})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={unreadCount === 0 || mark.isPending}
+          onClick={() => mark.mutate(undefined)}
+        >
+          <CheckCheck size={15} />
           Mark all as read
         </button>
       </div>
-      {list.length ? (
-        list.map((n: any) => (
-          <div key={n.id} className={`notif${n.is_read ? '' : ' unread'}`}>
-            <div className="grow">
-              <strong>{n.title}</strong>
-              <p style={{ margin: '.2rem 0 0' }}>{n.message}</p>
-              <span className="small muted">{fmtDateTime(n.created_at)}</span>
+
+      {visible.length ? (
+        <div className="notif-list">
+          {visible.map((n) => (
+            <div key={n.id} className={`notif${n.is_read ? '' : ' unread'}`}>
+              <div className="grow">
+                <div className="row" style={{ gap: '.5rem' }}>
+                  <strong>{n.title}</strong>
+                  {!n.is_read && <span className="notif-new-tag">New</span>}
+                </div>
+                <p style={{ margin: '.25rem 0 .3rem' }}>{n.message}</p>
+                <span className="small muted">{fmtDateTime(n.created_at)}</span>
+              </div>
+              {!n.is_read && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => mark.mutate(n.id)}
+                >
+                  Mark read
+                </button>
+              )}
             </div>
-            {!n.is_read && (
-              <button className="btn btn-ghost btn-sm" onClick={() => mark.mutate(n.id)}>
-                Mark read
+          ))}
+        </div>
+      ) : (
+        <Empty title={filter === 'unread' ? 'You are all caught up' : 'No notifications yet'}>
+          <p>
+            {filter === 'unread'
+              ? 'No unread alerts right now.'
+              : 'Payment receipts, listing approvals, and tenant inquiries will appear here.'}
+          </p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            {filter === 'unread' ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilter('all')}>
+                View all notifications
               </button>
+            ) : (
+              <>
+                <Link to="/explore" className="btn btn-primary btn-sm">
+                  <Compass size={15} /> Explore homes
+                </Link>
+                <Link to="/payments" className="btn btn-ghost btn-sm">
+                  <Wallet size={15} /> Payment history
+                </Link>
+              </>
             )}
           </div>
-        ))
-      ) : (
-        <Empty title="No notifications yet">
-          <p>Payment, listing and message updates will show here.</p>
         </Empty>
       )}
     </div>
   )
 }
-

@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { AccessibilityProvider, useAccessibility } from './context/AccessibilityContext'
 import { AuthProvider } from './context/AuthContext'
+import { RegionProvider } from './context/RegionContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { ToastProvider } from './lib/toast'
 import './styles/tokens.css'
@@ -15,7 +16,13 @@ import './styles/base.css'
 import './styles/components.css'
 import './styles/dashboard.css'
 
-registerSW({ immediate: true })
+if (import.meta.env.PROD) {
+  registerSW({ immediate: true })
+} else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => void reg.unregister())
+  })
+}
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
 
@@ -53,9 +60,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <MotionShell>
               <BrowserRouter>
                 <AuthProvider>
-                  <ToastProvider>
-                    <App />
-                  </ToastProvider>
+                  <RegionProvider>
+                    <ToastProvider>
+                      <App />
+                    </ToastProvider>
+                  </RegionProvider>
                 </AuthProvider>
               </BrowserRouter>
             </MotionShell>

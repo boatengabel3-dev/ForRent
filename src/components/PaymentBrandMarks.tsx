@@ -81,7 +81,6 @@ export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
       aria-hidden="true"
     >
       <div className="gye-nyame-aura" />
-      <div className="gye-nyame-tile-layer" />
       <div className="gye-nyame-centerpiece">
         <div className="gye-nyame-orbit-outer" />
         <div className="gye-nyame-orbit-inner" />

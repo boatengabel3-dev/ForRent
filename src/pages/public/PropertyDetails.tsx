@@ -51,7 +51,7 @@ export default function PropertyDetails() {
         <div className="stack">
           <div className="gallery">
             <div className="gallery-main">
-              {imgs.length ? <img src={imgs[i]?.image_url} alt={`${p.title}, photo ${i + 1} of ${imgs.length}`} /> : <div className="prop-fallback adinkra"><Home size={56} /></div>}
+              {imgs.length ? <img src={imgs[i]?.image_url} alt={`${p.title}, photo ${i + 1} of ${imgs.length}`} /> : <div className="prop-fallback"><Home size={56} /></div>}
               {imgs.length > 1 && <>
                 <button type="button" className="icon-btn gallery-nav" style={{ left: 10 }} onClick={() => setI((i - 1 + imgs.length) % imgs.length)} aria-label="Previous photo"><ChevronLeft /></button>
                 <button type="button" className="icon-btn gallery-nav" style={{ right: 10 }} onClick={() => setI((i + 1) % imgs.length)} aria-label="Next photo"><ChevronRight /></button></>}

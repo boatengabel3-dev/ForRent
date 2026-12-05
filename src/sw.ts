@@ -56,11 +56,18 @@ const sw = self as unknown as SWGlobalScope
 sw.skipWaiting()
 clientsClaim()
 
+const manifestEntries = self.__WB_MANIFEST
+const validManifest = Array.isArray(manifestEntries) ? manifestEntries : []
 cleanupOutdatedCaches()
-precacheAndRoute(self.__WB_MANIFEST)
+precacheAndRoute(validManifest)
 
-// SPA offline navigation fallback
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')))
+// SPA offline navigation fallback (only when index.html is present in the precache manifest)
+const hasPrecachedIndex = validManifest.some((entry) =>
+  typeof entry === 'string' ? entry === '/index.html' || entry === 'index.html' : entry.url.endsWith('index.html')
+)
+if (hasPrecachedIndex) {
+  registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')))
+}
 
 // Cache Google Fonts stylesheets & font files
 registerRoute(

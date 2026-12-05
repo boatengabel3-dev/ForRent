@@ -3,13 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth, homeFor } from '../../context/AuthContext'
 import { loginSchema } from '../../lib/validators'
 import { AuthArt, GoogleButton } from './Signup'
-import { Logo } from '../../components/Common'
-import { GyeNyameCrest } from '../../components/PaymentBrandMarks'
 
 export default function Login() {
   const nav = useNavigate()
@@ -53,28 +52,24 @@ export default function Login() {
     <div className="auth">
       <AuthArt title="Welcome back to your next chapter." />
       <div className="auth-pane">
-        <div className="auth-card glass">
-          <div className="row between" style={{ marginBottom: '1rem' }}>
+        <motion.div
+          className="auth-card glass"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          <div className="row between" style={{ marginBottom: '.8rem' }}>
             <Link to="/" className="auth-back-link">
               <ArrowLeft size={15} />
               Back to Welcome
             </Link>
-            <div className="hide-d">
-              <Logo to="/home" />
-            </div>
           </div>
 
-          <div className="login-brand-head">
-            <div>
-              <span className="login-brand-kicker">ForRent Ghana</span>
-              <h2 style={{ fontSize: '2rem', margin: 0 }}>Log in</h2>
-            </div>
-            <GyeNyameCrest size={54} tone="gold" />
-          </div>
+          <h2 style={{ fontSize: '1.9rem' }}>Log in</h2>
+
           {!isConfigured && (
             <p className="alert" style={{ marginBottom: '1rem' }}>
-              Connect Supabase credentials in environment settings to sign in or register your
-              account.
+              Connect Supabase credentials in environment settings to sign in.
             </p>
           )}
 
@@ -90,6 +85,7 @@ export default function Login() {
               />
               {errors.email && <span className="error">{errors.email.message}</span>}
             </div>
+
             <div className="field">
               <label htmlFor="l-pw">Password</label>
               <input
@@ -101,27 +97,29 @@ export default function Login() {
               />
               {errors.password && <span className="error">{errors.password.message}</span>}
             </div>
+
             {err && (
               <p className="alert bad" role="alert">
                 {err}
               </p>
             )}
+
             <button className="btn btn-primary btn-block" disabled={isSubmitting}>
               {isSubmitting ? 'Logging in…' : 'Log in'}
             </button>
-          </form>
 
-          <p className="small" style={{ marginTop: '.8rem' }}>
-            <Link to="/forgot-password">Forgot password?</Link>
-          </p>
+            <p className="small" style={{ marginTop: '.85rem', marginBottom: 0 }}>
+              <Link to="/forgot-password">Forgot password?</Link>
+            </p>
+          </form>
 
           <div className="divider-or">or</div>
           <GoogleButton redirectTo={loc.state?.from} />
 
-          <p className="small center" style={{ marginTop: '1rem' }}>
+          <p className="small center" style={{ marginTop: '1rem', marginBottom: 0 }}>
             New to ForRent? <Link to="/signup">Create an account</Link>
           </p>
-        </div>
+        </motion.div>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Heart, MapPin, BedDouble, Bath, ShieldCheck, Home } from 'lucide-react'
+import { Bath, BedDouble, Calendar, Heart, Home, MapPin, ShieldCheck } from 'lucide-react'
 import { extractRentPeriod, ghs, ghsCode, rentPeriodUnit } from '../lib/format'
 import { typeLabel } from '../lib/constants'
 import { getCityImage } from '../lib/media'
@@ -12,7 +12,13 @@ import { useSavedIds } from '../lib/hooks'
 import { useToast } from '../lib/toast'
 import type { PropertyCardData } from '../lib/types'
 
-export function PropertyCard({ p }: { p: PropertyCardData }) {
+export function PropertyCard({
+  p,
+  onQuickView,
+}: {
+  p: PropertyCardData
+  onQuickView?: (p: PropertyCardData) => void
+}) {
   const { profile } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
@@ -28,7 +34,7 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
   }
 
   return (
-    <Tilt3DCard intensity={7} lift={-6}>
+    <Tilt3DCard intensity={6} lift={-5}>
       <article className="prop-card">
         <div className="prop-media">
           {displayImg ? (
@@ -41,21 +47,19 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
               onError={() => setImgFailed(true)}
             />
           ) : (
-            <div className="prop-fallback adinkra">
+            <div className="prop-fallback">
               <Home size={40} />
             </div>
           )}
           <div className="prop-badges">
             {p.landlord_verified && (
               <Badge tone="ok">
-                <ShieldCheck size={12} />
-                Verified landlord
+                <ShieldCheck size={12} /> Verified
               </Badge>
             )}
-            <Badge tone={p.availability_status === 'available' ? 'gold' : 'warn'}>
-              {p.availability_status === 'available' ? 'Available' : p.availability_status}
-            </Badge>
-            {p.is_seed && <Badge>Sample listing</Badge>}
+            {p.availability_status !== 'available' && (
+              <Badge tone="warn">{p.availability_status}</Badge>
+            )}
           </div>
           <motion.button
             type="button"
@@ -64,16 +68,17 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
             aria-pressed={saved}
             aria-label={saved ? 'Remove from saved' : 'Save property'}
             whileHover={{ scale: 1.12 }}
-            whileTap={{ scale: 0.86 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+            whileTap={{ scale: 0.88 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 22 }}
           >
-            <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
+            <Heart size={17} fill={saved ? 'currentColor' : 'none'} />
           </motion.button>
         </div>
+
         <div className="prop-body">
           <div className="prop-loc">
             <MapPin size={14} />
-            {[p.neighbourhood, p.city].filter(Boolean).join(', ')}
+            {[p.neighbourhood, p.city, p.region].filter(Boolean).join(', ')}
           </div>
           <h3 className="prop-title">{p.title}</h3>
           <div className="prop-price">
@@ -82,18 +87,36 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
           </div>
           <div className="prop-meta">
             <span>
-              <BedDouble size={15} />
-              {p.bedrooms} bed
+              <BedDouble size={15} /> {p.bedrooms} beds
             </span>
             <span>
-              <Bath size={15} />
-              {p.bathrooms} bath
+              <Bath size={15} /> {p.bathrooms} baths
             </span>
             <span>{typeLabel(p.property_type)}</span>
           </div>
-          <Link className="btn btn-ghost btn-sm" to={`/properties/${p.id}`} style={{ marginTop: '.4rem' }}>
-            View details
-          </Link>
+          {onQuickView ? (
+            <div className="prop-actions-row">
+              <button
+                type="button"
+                className="btn btn-gold btn-sm"
+                onClick={() => onQuickView(p)}
+              >
+                <Calendar size={14} />
+                Book Viewing
+              </button>
+              <Link className="btn btn-ghost btn-sm" to={`/properties/${p.id}`}>
+                Details
+              </Link>
+            </div>
+          ) : (
+            <Link
+              className="btn btn-primary btn-sm"
+              style={{ marginTop: '.4rem' }}
+              to={`/properties/${p.id}`}
+            >
+              View Details
+            </Link>
+          )}
         </div>
       </article>
     </Tilt3DCard>

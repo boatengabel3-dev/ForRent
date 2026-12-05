@@ -3,6 +3,30 @@ export const LANDLORD_FEE_FALLBACK = 20000
 
 export const REGIONS = ['Greater Accra', 'Ashanti', 'Western', 'Western North', 'Central', 'Eastern', 'Volta', 'Oti', 'Northern', 'Savannah', 'North East', 'Upper East', 'Upper West', 'Bono', 'Bono East', 'Ahafo']
 
+export const GHANA_REGIONS_INFO: {
+  name: string
+  capital: string
+  zone: 'Coastal' | 'Forest & Middle' | 'Northern'
+  areas: string
+}[] = [
+  { name: 'Greater Accra', capital: 'Accra', zone: 'Coastal', areas: 'East Legon, Tema, Cantonments, Madina' },
+  { name: 'Ashanti', capital: 'Kumasi', zone: 'Forest & Middle', areas: 'Ahodwo, Adum, KNUST, Obuasi' },
+  { name: 'Western', capital: 'Sekondi-Takoradi', zone: 'Coastal', areas: 'Beach Road, Anaji, Tarkwa' },
+  { name: 'Western North', capital: 'Sefwi Wiawso', zone: 'Forest & Middle', areas: 'Sefwi Wiawso, Bibiani, Juaboso' },
+  { name: 'Central', capital: 'Cape Coast', zone: 'Coastal', areas: 'Bakaano, UCC, Kasoa, Winneba' },
+  { name: 'Eastern', capital: 'Koforidua', zone: 'Forest & Middle', areas: 'Koforidua, Aburi, Nkawkaw, Akosombo' },
+  { name: 'Volta', capital: 'Ho', zone: 'Coastal', areas: 'Ho, Hohoe, Kpando, Sogakope' },
+  { name: 'Oti', capital: 'Dambai', zone: 'Forest & Middle', areas: 'Dambai, Jasikan, Nkwanta' },
+  { name: 'Northern', capital: 'Tamale', zone: 'Northern', areas: 'Tamale, Savelugu, Yendi' },
+  { name: 'Savannah', capital: 'Damongo', zone: 'Northern', areas: 'Damongo, Bole, Salaga' },
+  { name: 'North East', capital: 'Nalerigu', zone: 'Northern', areas: 'Nalerigu, Walewale, Gambaga' },
+  { name: 'Upper East', capital: 'Bolgatanga', zone: 'Northern', areas: 'Bolgatanga, Navrongo, Bawku' },
+  { name: 'Upper West', capital: 'Wa', zone: 'Northern', areas: 'Wa, Lawra, Tumu' },
+  { name: 'Bono', capital: 'Sunyani', zone: 'Forest & Middle', areas: 'Sunyani, Berekum, Dormaa Ahenkro' },
+  { name: 'Bono East', capital: 'Techiman', zone: 'Forest & Middle', areas: 'Techiman, Kintampo, Nkoranza' },
+  { name: 'Ahafo', capital: 'Goaso', zone: 'Forest & Middle', areas: 'Goaso, Bechem, Kenyasi' },
+]
+
 export const FEATURED_CITIES = [
   { city: 'Accra', region: 'Greater Accra' }, { city: 'Kumasi', region: 'Ashanti' }, { city: 'Sunyani', region: 'Bono' },
   { city: 'Cape Coast', region: 'Central' }, { city: 'Takoradi', region: 'Western' }, { city: 'Tamale', region: 'Northern' },

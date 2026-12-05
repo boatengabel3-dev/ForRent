@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   PublicLayout,
@@ -12,12 +12,14 @@ import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { MapsQuotaBanner } from './components/MapsQuotaBanner'
+import { TwiVoiceGuide } from './components/TwiVoiceGuide'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
 
 const L = (f: () => Promise<any>) => lazy(f)
 const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
+const Regions = L(() => import('./pages/public/Regions'))
 const Explore = L(() => import('./pages/public/Explore'))
 const PropertyDetails = L(() => import('./pages/public/PropertyDetails'))
 const PayAccess = L(() => import('./pages/public/PayAccess'))
@@ -108,6 +110,54 @@ function PushNavigationBridge() {
   return null
 }
 
+class RouteErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected error while loading this page.' }
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {}
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="container section">
+          <div className="card stack" style={{ maxWidth: 520, marginInline: 'auto' }}>
+            <h2>Unable to display this page</h2>
+            <p className="muted" style={{ margin: 0 }}>
+              {this.state.message}
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload website
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  this.setState({ hasError: false, message: '' })
+                  window.location.assign('/')
+                }}
+              >
+                Go to Welcome
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function App() {
   const T = Tenant
   const Ld = Landlord
@@ -123,8 +173,9 @@ export default function App() {
       <MapsQuotaBanner />
       <OAuthReturnBridge />
       <PushNavigationBridge />
-      <Suspense fallback={<PageSkeleton />}>
-        <Routes>
+      <RouteErrorBoundary>
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes>
           {/* Entry & Account Authentication */}
           <Route path="/" element={<Welcome />} />
           <Route path="login" element={<Login />} />
@@ -149,6 +200,7 @@ export default function App() {
           {/* Full Website (Account + Paid Access Pass Required) */}
           <Route element={<RequireAccess />}>
             <Route element={<PublicLayout />}>
+              <Route path="regions" element={<Regions />} />
               <Route path="home" element={<Home />} />
               <Route path="explore" element={<Explore />} />
               <Route path="properties/:id" element={<PropertyDetails />} />
@@ -208,8 +260,10 @@ export default function App() {
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
+      <TwiVoiceGuide />
     </>
   )
 }

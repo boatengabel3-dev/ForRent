@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { List, Map as MapIcon, Mic, Search } from 'lucide-react'
+import { List, Map as MapIcon, MapPin, Mic, Search, SlidersHorizontal, X } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useEntitled } from '../../lib/hooks'
 import { useAccessibility } from '../../context/AccessibilityContext'
+import { useRegion } from '../../context/RegionContext'
 import { apiJson } from '../../lib/aiClient'
 import { haversineKm } from '../../lib/format'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
@@ -24,9 +25,12 @@ const SELECT =
 export default function Explore({ embedded }: { embedded?: boolean }) {
   const { entitled, loading } = useEntitled()
   const { language } = useAccessibility()
+  const { selectedRegion, regionCounts } = useRegion()
   const [sp, setSp] = useSearchParams()
   const [page, setPage] = useState(0)
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [showVoice, setShowVoice] = useState(false)
   const [landmarkCenter, setLandmarkCenter] = useState<{ name: string; lat: number; lng: number } | null>(null)
   const [radiusKm, setRadiusKm] = useState<string>('')
   const [voiceInput, setVoiceInput] = useState('')
@@ -37,9 +41,18 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const canFilterAll = entitled || !isConfigured
 
   const g = (k: string) => sp.get(k) ?? ''
+  const viewingAllGhana = g('all') === '1'
+  const effectiveRegion = sp.has('region')
+    ? g('region')
+    : !viewingAllGhana && !g('city') && selectedRegion
+      ? selectedRegion
+      : ''
+
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp)
     v ? n.set(k, v) : n.delete(k)
+    if (k === 'region' && !v) n.set('all', '1')
+    if (k === 'region' && v) n.delete('all')
     setSp(n, { replace: true })
     setPage(0)
   }
@@ -75,11 +88,11 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   )
 
   const full = useQuery({
-    queryKey: ['search', sp.toString(), page],
+    queryKey: ['search', sp.toString(), effectiveRegion, page],
     enabled: isConfigured && entitled,
     queryFn: async () => {
       let q = supabase.from('properties').select(SELECT, { count: 'exact' }).eq('listing_status', 'published')
-      if (g('region')) q = q.eq('region', g('region'))
+      if (effectiveRegion) q = q.eq('region', effectiveRegion)
       if (g('city')) q = q.ilike('city', `%${clean(g('city'))}%`)
       if (g('district')) q = q.ilike('district', `%${clean(g('district'))}%`)
       if (g('area')) q = q.ilike('neighbourhood', `%${clean(g('area'))}%`)
@@ -110,7 +123,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       previewSource.filter(
         (p: any) =>
           (!g('city') || p.city.toLowerCase().includes(g('city').toLowerCase())) &&
-          (!g('region') || p.region === g('region')) &&
+          (!effectiveRegion || p.region === effectiveRegion) &&
           (!g('district') || String(p.district ?? '').toLowerCase().includes(g('district').toLowerCase())) &&
           (!g('area') || String(p.neighbourhood ?? '').toLowerCase().includes(g('area').toLowerCase())) &&
           (!g('type') || p.property_type === g('type')) &&
@@ -125,7 +138,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
           (g('security') !== '1' || Boolean(p.security)) &&
           (g('avail') !== '1' || p.availability_status === 'available')
       ),
-    [previewSource, sp]
+    [previewSource, sp, effectiveRegion]
   )
 
   const baseRows = isConfigured && entitled ? full.data?.rows ?? [] : previewRows
@@ -146,6 +159,59 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   }, [baseRows, landmarkCenter, radiusKm])
 
   const busy = isConfigured && (loading || (entitled ? full.isLoading : previews.isLoading))
+
+  const advancedCount = [
+    effectiveRegion,
+    g('district'),
+    g('area'),
+    g('min'),
+    g('baths'),
+    g('furnished'),
+    g('parking'),
+    g('water'),
+    g('electricity'),
+    g('security'),
+    g('avail'),
+    landmarkCenter?.name || '',
+    radiusKm,
+  ].filter(Boolean).length
+
+  const activeChips: { key: string; label: string; clear: () => void }[] = []
+  if (effectiveRegion) {
+    activeChips.push({
+      key: 'region',
+      label: `Region: ${effectiveRegion}`,
+      clear: () => set('region', ''),
+    })
+  }
+  if (g('city')) activeChips.push({ key: 'city', label: `City: ${g('city')}`, clear: () => set('city', '') })
+  if (g('type')) activeChips.push({ key: 'type', label: typeLabel(g('type')), clear: () => set('type', '') })
+  if (g('max')) activeChips.push({ key: 'max', label: `Up to GH₵${Number(g('max')).toLocaleString()}`, clear: () => set('max', '') })
+  if (g('beds')) activeChips.push({ key: 'beds', label: `${g('beds')}+ beds`, clear: () => set('beds', '') })
+  if (g('area')) activeChips.push({ key: 'area', label: `Area: ${g('area')}`, clear: () => set('area', '') })
+  if (g('min')) activeChips.push({ key: 'min', label: `Min GH₵${Number(g('min')).toLocaleString()}`, clear: () => set('min', '') })
+  if (g('baths')) activeChips.push({ key: 'baths', label: `${g('baths')}+ baths`, clear: () => set('baths', '') })
+  if (g('furnished')) activeChips.push({ key: 'furnished', label: g('furnished').replace('_', '-'), clear: () => set('furnished', '') })
+  if (landmarkCenter) {
+    activeChips.push({
+      key: 'landmark',
+      label: radiusKm ? `Within ${radiusKm} km of ${landmarkCenter.name}` : `Near ${landmarkCenter.name}`,
+      clear: () => {
+        setLandmarkCenter(null)
+        setRadiusKm('')
+        set('landmark', '')
+      },
+    })
+  }
+  for (const k of ['parking', 'water', 'electricity', 'security', 'avail']) {
+    if (g(k) === '1') {
+      activeChips.push({
+        key: k,
+        label: k === 'avail' ? 'Available now' : k[0].toUpperCase() + k.slice(1),
+        clear: () => set(k, ''),
+      })
+    }
+  }
 
   const interpretVoice = async (text = voiceInput) => {
     const q = text.trim()
@@ -184,165 +250,322 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   }
 
   const resetAllFilters = () => {
-    setSp({})
+    setSp(selectedRegion ? { all: '1' } : {}, { replace: true })
     setLandmarkCenter(null)
     setRadiusKm('')
     setPendingVoiceFilters(null)
     setPage(0)
   }
 
+  const totalMatches = isConfigured && entitled ? full.data?.count ?? rows.length : rows.length
+  const effectiveRegionCount = effectiveRegion ? regionCounts[effectiveRegion] ?? totalMatches : totalMatches
+
   const body = (
     <>
-      <div className="row between" style={{ marginBottom: '1rem' }}>
+      {!embedded && (
+        <nav className="crumb-bar" aria-label="Breadcrumb">
+          <Link to="/home">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span>Explore Properties</span>
+        </nav>
+      )}
+
+      <div className="row between" style={{ marginBottom: '1rem', gap: '.75rem' }}>
         <div>
-          <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.6rem)', marginBottom: '.2rem' }}>
+          <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.55rem)', marginBottom: '.2rem' }}>
             {embedded ? 'Find a house' : 'Explore properties'}
           </h1>
           <p className="muted" style={{ margin: 0 }}>
-            Browse, speak, and filter reviewed rental homes across Ghana.
+            {busy
+              ? 'Loading homes…'
+              : `${totalMatches} reviewed rental ${totalMatches === 1 ? 'home' : 'homes'} ${
+                  effectiveRegion ? `in ${effectiveRegion}` : 'across all 16 regions of Ghana'
+                }`}
           </p>
         </div>
-        <div className="row" role="group" aria-label="Switch result layout">
+
+        <div className="segmented-tabs" role="group" aria-label="Switch result layout">
           <button
             type="button"
-            className={`btn btn-sm ${viewMode === 'list' ? 'btn-primary' : 'btn-ghost'}`}
+            className={`seg-tab${viewMode === 'list' ? ' active' : ''}`}
             onClick={() => setViewMode('list')}
             aria-pressed={viewMode === 'list'}
           >
-            <List size={15} /> List view
+            <List size={15} /> List
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${viewMode === 'map' ? 'btn-primary' : 'btn-ghost'}`}
+            className={`seg-tab${viewMode === 'map' ? ' active' : ''}`}
             onClick={() => setViewMode('map')}
             aria-pressed={viewMode === 'map'}
           >
-            <MapIcon size={15} /> Map view
+            <MapIcon size={15} /> Map
           </button>
         </div>
       </div>
 
-      {/* Find a Home by Voice */}
-      <div className="voice-search-bar" style={{ marginBottom: '1rem' }}>
-        <div className="voice-search-input-row">
-          <Mic size={18} color="var(--gold-2)" aria-hidden="true" />
+      <div className="explore-region-banner">
+        <div className="row" style={{ gap: '.55rem' }}>
+          <MapPin size={16} color="var(--gold-2)" aria-hidden="true" />
+          <span className="small">
+            {effectiveRegion ? (
+              <>
+                Location: <strong>{effectiveRegion}</strong> · {effectiveRegionCount}{' '}
+                {effectiveRegionCount === 1 ? 'home' : 'homes'} listed
+              </>
+            ) : (
+              <>Showing all 16 regions of Ghana</>
+            )}
+          </span>
+        </div>
+        <div className="row" style={{ gap: '.45rem' }}>
+          <Link to="/regions" className="btn btn-ghost btn-sm">
+            {effectiveRegion || selectedRegion ? 'Change region' : 'All 16 regions'}
+          </Link>
+          {effectiveRegion ? (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('region', '')}>
+              View all 16 regions
+            </button>
+          ) : (
+            selectedRegion && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => set('region', selectedRegion)}
+              >
+                Use my region ({selectedRegion})
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Primary compact search bar */}
+      <div className="explore-toolbar glass" role="search" aria-label="Search and filter properties">
+        <div className="explore-primary-row">
           <input
             className="input"
-            placeholder="Find a Home by Voice: e.g. 2-bedroom apartment near Legon under 2,500 cedis"
-            aria-label="Find a home by voice or natural phrase"
-            value={voiceInput}
-            onChange={(e) => setVoiceInput(e.target.value)}
+            placeholder="City or town (e.g. Accra, Kumasi)"
+            value={g('city')}
+            onChange={(e) => set('city', e.target.value)}
+            aria-label="City or town"
           />
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={voiceBusy || !voiceInput.trim()}
-            onClick={() => void interpretVoice(voiceInput)}
+          <select
+            className="input"
+            value={g('type')}
+            onChange={(e) => set('type', e.target.value)}
+            aria-label="Property type"
           >
-            <Search size={14} /> {voiceBusy ? 'Extracting…' : 'Interpret'}
-          </button>
+            <option value="">Any type</option>
+            {PROPERTY_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            placeholder="Max rent (GH₵)"
+            value={g('max')}
+            onChange={(e) => set('max', e.target.value)}
+            aria-label="Maximum rent"
+          />
+          <select
+            className="input"
+            value={g('beds')}
+            onChange={(e) => set('beds', e.target.value)}
+            aria-label="Bedrooms"
+          >
+            <option value="">Any beds</option>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}+ beds
+              </option>
+            ))}
+          </select>
+
+          <div className="explore-tool-btns">
+            <button
+              type="button"
+              className={`btn btn-sm ${showAdvanced ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setShowAdvanced((v) => !v)}
+              aria-expanded={showAdvanced}
+            >
+              <SlidersHorizontal size={15} />
+              <span>Filters{advancedCount > 0 ? ` (${advancedCount})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${showVoice ? 'btn-gold' : 'btn-ghost'}`}
+              onClick={() => setShowVoice((v) => !v)}
+              aria-expanded={showVoice}
+            >
+              <Mic size={15} />
+              <span>Voice</span>
+            </button>
+          </div>
         </div>
 
-        <AudioTranscribeControl
-          label="Speak search request"
-          compact
-          onTranscript={(txt) => {
-            setVoiceInput(txt)
-            void interpretVoice(txt)
-          }}
-        />
-
-        {voiceError && <div className="alert bad">{voiceError}</div>}
-
-        {pendingVoiceFilters && (
-          <div className="alert ok stack" style={{ gap: '.45rem' }}>
-            <div className="row between">
-              <strong>Confirm voice filters before searching</strong>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPendingVoiceFilters(null)}>
-                Dismiss
-              </button>
-            </div>
-            {pendingVoiceFilters.explanation && <span className="small">{pendingVoiceFilters.explanation}</span>}
-            <div className="chips">
-              {pendingVoiceFilters.city && <span className="chip">City: {pendingVoiceFilters.city}</span>}
-              {pendingVoiceFilters.neighbourhood && <span className="chip">Area: {pendingVoiceFilters.neighbourhood}</span>}
-              {pendingVoiceFilters.landmarkQuery && <span className="chip">Near: {pendingVoiceFilters.landmarkQuery}</span>}
-              {pendingVoiceFilters.property_type && (
-                <span className="chip">Type: {typeLabel(pendingVoiceFilters.property_type)}</span>
+        <AnimatePresence initial={false}>
+          {showVoice && (
+            <motion.div
+              className="explore-drawer-section"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="voice-search-input-row">
+                <Mic size={17} color="var(--gold-2)" aria-hidden="true" />
+                <input
+                  className="input"
+                  placeholder="Speak or type: 2-bedroom apartment near Legon under 2,500 cedis"
+                  aria-label="Find a home by voice or natural phrase"
+                  value={voiceInput}
+                  onChange={(e) => setVoiceInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={voiceBusy || !voiceInput.trim()}
+                  onClick={() => void interpretVoice(voiceInput)}
+                >
+                  <Search size={14} /> {voiceBusy ? 'Extracting…' : 'Interpret'}
+                </button>
+              </div>
+              <div style={{ marginTop: '.55rem' }}>
+                <AudioTranscribeControl
+                  label="Speak search request"
+                  compact
+                  onTranscript={(txt) => {
+                    setVoiceInput(txt)
+                    void interpretVoice(txt)
+                  }}
+                />
+              </div>
+              {voiceError && <div className="alert bad" style={{ marginTop: '.6rem' }}>{voiceError}</div>}
+              {pendingVoiceFilters && (
+                <div className="alert ok stack" style={{ gap: '.45rem', marginTop: '.6rem' }}>
+                  <div className="row between">
+                    <strong>Confirm voice filters before searching</strong>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPendingVoiceFilters(null)}>
+                      Dismiss
+                    </button>
+                  </div>
+                  {pendingVoiceFilters.explanation && <span className="small">{pendingVoiceFilters.explanation}</span>}
+                  <div className="chips">
+                    {pendingVoiceFilters.city && <span className="chip">City: {pendingVoiceFilters.city}</span>}
+                    {pendingVoiceFilters.neighbourhood && <span className="chip">Area: {pendingVoiceFilters.neighbourhood}</span>}
+                    {pendingVoiceFilters.landmarkQuery && <span className="chip">Near: {pendingVoiceFilters.landmarkQuery}</span>}
+                    {pendingVoiceFilters.property_type && (
+                      <span className="chip">Type: {typeLabel(pendingVoiceFilters.property_type)}</span>
+                    )}
+                    {pendingVoiceFilters.beds ? <span className="chip">{pendingVoiceFilters.beds}+ beds</span> : null}
+                    {pendingVoiceFilters.max ? (
+                      <span className="chip">Max GH₵{Number(pendingVoiceFilters.max).toLocaleString()}</span>
+                    ) : null}
+                  </div>
+                  <button type="button" className="btn btn-gold btn-sm" style={{ justifySelf: 'start' }} onClick={applyVoiceFilters}>
+                    Apply filters
+                  </button>
+                </div>
               )}
-              {pendingVoiceFilters.beds ? <span className="chip">{pendingVoiceFilters.beds}+ beds</span> : null}
-              {pendingVoiceFilters.max ? (
-                <span className="chip">Max GH₵{Number(pendingVoiceFilters.max).toLocaleString()}</span>
-              ) : null}
-            </div>
-            <button type="button" className="btn btn-gold btn-sm" style={{ justifySelf: 'start' }} onClick={applyVoiceFilters}>
-              Apply filters
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence initial={false}>
+          {showAdvanced && (
+            <motion.div
+              className="explore-drawer-section"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              <div className="explore-advanced-grid">
+                <select className="input" disabled={!canFilterAll} value={effectiveRegion} onChange={(e) => set('region', e.target.value)} aria-label="Region">
+                  <option value="">All 16 regions</option>
+                  {REGIONS.map((r) => <option key={r}>{r}</option>)}
+                </select>
+                <input className="input" disabled={!canFilterAll} placeholder="District" value={g('district')} onChange={(e) => set('district', e.target.value)} aria-label="District" />
+                <input className="input" disabled={!canFilterAll} placeholder="Neighbourhood" value={g('area')} onChange={(e) => set('area', e.target.value)} aria-label="Neighbourhood" />
+                <input className="input" disabled={!canFilterAll} type="number" min={0} placeholder="Min rent (GH₵)" value={g('min')} onChange={(e) => set('min', e.target.value)} aria-label="Minimum rent" />
+                <select className="input" disabled={!canFilterAll} value={g('baths')} onChange={(e) => set('baths', e.target.value)} aria-label="Bathrooms">
+                  <option value="">Any bathrooms</option>
+                  {[1, 2, 3].map((n) => <option key={n} value={n}>{n}+ bathrooms</option>)}
+                </select>
+                <select className="input" disabled={!canFilterAll} value={g('furnished')} onChange={(e) => set('furnished', e.target.value)} aria-label="Furnishing">
+                  <option value="">Any furnishing</option>
+                  <option value="unfurnished">Unfurnished</option>
+                  <option value="semi_furnished">Semi-furnished</option>
+                  <option value="furnished">Furnished</option>
+                </select>
+                <select
+                  className="input"
+                  aria-label="Near Ghanaian landmark"
+                  value={landmarkCenter?.name || ''}
+                  onChange={(e) => {
+                    const lm = GHANA_LANDMARKS.find((x) => x.name === e.target.value)
+                    setLandmarkCenter(lm ? { name: lm.name, lat: lm.lat, lng: lm.lng } : null)
+                  }}
+                >
+                  <option value="">Any Ghanaian landmark</option>
+                  {GHANA_LANDMARKS.map((lm) => (
+                    <option key={lm.id} value={lm.name}>
+                      Near {lm.name}
+                    </option>
+                  ))}
+                </select>
+                {landmarkCenter && (
+                  <select
+                    className="input"
+                    aria-label="Maximum distance from landmark"
+                    value={radiusKm}
+                    onChange={(e) => setRadiusKm(e.target.value)}
+                  >
+                    <option value="">Any distance</option>
+                    <option value="5">Within 5 km</option>
+                    <option value="10">Within 10 km</option>
+                    <option value="20">Within 20 km</option>
+                  </select>
+                )}
+              </div>
+
+              <div className="explore-checks-row">
+                {tick('parking')}
+                {tick('water')}
+                {tick('electricity')}
+                {tick('security')}
+                {tick('avail')}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={resetAllFilters}>
+                  Reset all
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {activeChips.length > 0 && (
+          <div className="explore-active-chips">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className="filter-chip-btn"
+                onClick={chip.clear}
+              >
+                <span>{chip.label}</span>
+                <X size={13} />
+              </button>
+            ))}
+            <button type="button" className="filter-clear-link" onClick={resetAllFilters}>
+              Clear all
             </button>
           </div>
         )}
-      </div>
-
-      <div className="filters glass" role="search" aria-label="Filter properties">
-        <input className="input" placeholder="City or town" value={g('city')} onChange={(e) => set('city', e.target.value)} aria-label="City" />
-        <select className="input" value={g('type')} onChange={(e) => set('type', e.target.value)} aria-label="Property type">
-          <option value="">Any type</option>
-          {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </select>
-        <input className="input" type="number" min={0} placeholder="Max rent (GH₵)" value={g('max')} onChange={(e) => set('max', e.target.value)} aria-label="Maximum rent" />
-        <select className="input" value={g('beds')} onChange={(e) => set('beds', e.target.value)} aria-label="Bedrooms">
-          <option value="">Any bedrooms</option>
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+ bedrooms</option>)}
-        </select>
-        <select className="input" disabled={!canFilterAll} value={g('region')} onChange={(e) => set('region', e.target.value)} aria-label="Region">
-          <option value="">All regions</option>
-          {REGIONS.map((r) => <option key={r}>{r}</option>)}
-        </select>
-        <input className="input" disabled={!canFilterAll} placeholder="District" value={g('district')} onChange={(e) => set('district', e.target.value)} aria-label="District" />
-        <input className="input" disabled={!canFilterAll} placeholder="Neighbourhood" value={g('area')} onChange={(e) => set('area', e.target.value)} aria-label="Neighbourhood" />
-        <input className="input" disabled={!canFilterAll} type="number" min={0} placeholder="Min rent (GH₵)" value={g('min')} onChange={(e) => set('min', e.target.value)} aria-label="Minimum rent" />
-        <select className="input" disabled={!canFilterAll} value={g('baths')} onChange={(e) => set('baths', e.target.value)} aria-label="Bathrooms">
-          <option value="">Any bathrooms</option>
-          {[1, 2, 3].map((n) => <option key={n} value={n}>{n}+ bathrooms</option>)}
-        </select>
-        <select className="input" disabled={!canFilterAll} value={g('furnished')} onChange={(e) => set('furnished', e.target.value)} aria-label="Furnishing">
-          <option value="">Any furnishing</option>
-          <option value="unfurnished">Unfurnished</option>
-          <option value="semi_furnished">Semi-furnished</option>
-          <option value="furnished">Furnished</option>
-        </select>
-        <select
-          className="input"
-          aria-label="Near Ghanaian landmark"
-          value={landmarkCenter?.name || ''}
-          onChange={(e) => {
-            const lm = GHANA_LANDMARKS.find((x) => x.name === e.target.value)
-            setLandmarkCenter(lm ? { name: lm.name, lat: lm.lat, lng: lm.lng } : null)
-          }}
-        >
-          <option value="">Any Ghanaian landmark</option>
-          {GHANA_LANDMARKS.map((lm) => (
-            <option key={lm.id} value={lm.name}>
-              Near {lm.name}
-            </option>
-          ))}
-        </select>
-        {landmarkCenter && (
-          <select
-            className="input"
-            aria-label="Maximum distance from landmark"
-            value={radiusKm}
-            onChange={(e) => setRadiusKm(e.target.value)}
-          >
-            <option value="">Any distance</option>
-            <option value="5">Within 5 km</option>
-            <option value="10">Within 10 km</option>
-            <option value="20">Within 20 km</option>
-          </select>
-        )}
-        {tick('parking')}{tick('water')}{tick('electricity')}{tick('security')}{tick('avail')}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={resetAllFilters}>
-          Clear filters
-        </button>
       </div>
 
       <div style={{ marginTop: '1.5rem' }}>
@@ -394,4 +617,3 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   )
   return embedded ? body : <div className="container section">{body}</div>
 }
-

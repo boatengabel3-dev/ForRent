@@ -18,13 +18,12 @@ import { Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motio
 import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import { useRegion } from '../../context/RegionContext'
 import {
-  FEATURED_CITIES,
   TENANT_FEE_FALLBACK,
   LANDLORD_FEE_FALLBACK,
 } from '../../lib/constants'
 import { ghs } from '../../lib/format'
 import { useEntitled, useSettings } from '../../lib/hooks'
-import { MEDIA, SHOWCASE_PROPERTIES, getCityImage } from '../../lib/media'
+import { MEDIA, SHOWCASE_PROPERTIES } from '../../lib/media'
 import type { PropertyCardData } from '../../lib/types'
 
 const SELECT_CARD =
@@ -98,19 +97,6 @@ export default function Home() {
     queryFn: async () =>
       ((await supabase.rpc('get_property_previews', { p_limit: 6 })).data ?? []) as any[],
   })
-
-  const counts = useQuery({
-    queryKey: ['loc-counts'],
-    enabled: isConfigured,
-    queryFn: async () =>
-      ((await supabase.rpc('public_location_counts')).data ?? []) as {
-        city: string
-        count: number
-      }[],
-  })
-
-  const countFor = (c: string) =>
-    counts.data?.find((x) => x.city.toLowerCase() === c.toLowerCase())?.count ?? 0
 
   const goFilterPill = (pill: (typeof HERO_PILLS)[number]) => {
     setActivePill(pill.id)
@@ -304,58 +290,11 @@ export default function Home() {
         </AnimatePresence>
       </section>
 
-      {/* Cities Section */}
+      {/* How It Works */}
       <section className="section" style={{ background: 'var(--bg-subtle)' }}>
         <div className="container">
-          <div className="row between" style={{ marginBottom: '1.25rem', gap: '1rem' }}>
-            <div>
-              <h2 style={{ marginBottom: '.2rem' }}>Explore by city</h2>
-              <p className="muted" style={{ margin: 0 }}>
-                Browse reviewed neighbourhoods across Ghana or switch between all 16 regions.
-              </p>
-            </div>
-            <Link to="/regions" className="btn btn-ghost btn-sm">
-              <MapPin size={15} />
-              View all 16 regions
-            </Link>
-          </div>
-          <div className="loc-grid">
-            {FEATURED_CITIES.map((c) => {
-              const cnt = countFor(c.city)
-              return (
-                <Tilt3DCard key={c.city} intensity={6} lift={-4}>
-                  <Link
-                    to={`/explore?city=${encodeURIComponent(c.city)}`}
-                    className="loc-tile"
-                  >
-                    <img
-                      className="loc-tile-img"
-                      src={getCityImage(c.city)}
-                      alt={`${c.city} rental neighbourhood`}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="loc-tile-scrim" />
-                    <div className="loc-tile-body">
-                      <strong>{c.city}</strong>
-                      <span>
-                        {isConfigured && cnt > 0
-                          ? `${cnt} ${cnt === 1 ? 'listing' : 'listings'}`
-                          : c.region}
-                      </span>
-                    </div>
-                  </Link>
-                </Tilt3DCard>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="section container">
-        <h2>How it works</h2>
-        <div className="grid g2" style={{ marginTop: '1.5rem' }}>
+          <h2>How it works</h2>
+          <div className="grid g2" style={{ marginTop: '1.5rem' }}>
           <Tilt3DCard intensity={4} lift={-3}>
             <div className="card" style={{ height: '100%' }}>
               <h3>For tenants</h3>
@@ -390,6 +329,7 @@ export default function Home() {
               </div>
             </div>
           </Tilt3DCard>
+          </div>
         </div>
       </section>
 

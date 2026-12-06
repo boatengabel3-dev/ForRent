@@ -88,7 +88,7 @@ export function NavigationMenu() {
   }, [loc.pathname])
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
+    const onScroll = () => setScrolled(window.scrollY > 24)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -586,8 +586,8 @@ export function NavigationMenu() {
             className={`mbn-item${exploreActive ? ' active' : ''}`}
           >
             {exploreActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Compass size={20} strokeWidth={exploreActive ? 2.3 : 1.85} />
-            <span>Explore</span>
+            <HomeIcon size={20} strokeWidth={exploreActive ? 2.3 : 1.85} />
+            <span>Home</span>
             {exploreActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 

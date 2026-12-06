@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Compass, Info, LogIn, UserPlus } from 'lucide-react'
@@ -12,6 +12,26 @@ const WELCOME_VIDEO_SRC = '/assets/aistudio/WhatsApp_Video_2026-12-03_at_5.23.07
 export default function Welcome() {
   const { profile } = useAuth()
   const [videoFailed, setVideoFailed] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el || videoFailed) return
+    el.defaultMuted = true
+    el.muted = true
+    el.setAttribute('muted', '')
+    el.setAttribute('playsinline', '')
+    const tryPlay = () => {
+      el.muted = true
+      const p = el.play()
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {})
+      }
+    }
+    tryPlay()
+    el.addEventListener('canplay', tryPlay)
+    return () => el.removeEventListener('canplay', tryPlay)
+  }, [videoFailed])
 
   return (
     <div className="welcome-page">
@@ -24,9 +44,8 @@ export default function Welcome() {
         />
       ) : (
         <video
+          ref={videoRef}
           className="welcome-bg"
-          src={WELCOME_VIDEO_SRC}
-          poster={MEDIA.heroResidence}
           autoPlay
           loop
           muted
@@ -34,7 +53,9 @@ export default function Welcome() {
           preload="auto"
           aria-hidden="true"
           onError={() => setVideoFailed(true)}
-        />
+        >
+          <source src={WELCOME_VIDEO_SRC} type="video/mp4" />
+        </video>
       )}
       <div className="welcome-bg-scrim" aria-hidden />
       <div className="welcome-accent" aria-hidden />

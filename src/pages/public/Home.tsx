@@ -168,7 +168,6 @@ export default function Home() {
 
           {/* Interactive Map Preview */}
           <motion.div variants={item} className="lg-search-wrap">
-
             {/* Dark-Emerald & Gold-Artery Interactive Map Preview Card */}
             <Link
               to={
@@ -180,35 +179,36 @@ export default function Home() {
             >
               <svg
                 className="lg-map-preview-svg"
-                viewBox="0 0 740 190"
+                viewBox="0 0 860 190"
                 preserveAspectRatio="xMidYMid slice"
                 aria-hidden="true"
               >
                 <defs>
-                  <radialGradient id="heroMapGlow" cx="55%" cy="48%" r="55%">
-                    <stop offset="0%" stopColor="rgba(229,186,88,0.18)" />
-                    <stop offset="100%" stopColor="rgba(9,23,18,0.9)" />
+                  <radialGradient id="heroMapGlow" cx="62%" cy="48%" r="58%">
+                    <stop offset="0%" stopColor="rgba(229,186,88,0.22)" />
+                    <stop offset="100%" stopColor="rgba(9,23,18,0.92)" />
                   </radialGradient>
                 </defs>
-                <rect width="740" height="190" fill="url(#heroMapGlow)" />
-                <path d="M-20 155 Q 240 120, 480 148 T 760 122 L 760 195 L -20 195 Z" fill="rgba(195,148,55,0.2)" />
-                <path d="M40 25 C 210 75, 420 95, 700 40" fill="none" stroke="rgba(229,186,88,0.48)" strokeWidth="2.2" />
-                <path d="M120 175 C 250 115, 430 65, 650 15" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.8" />
-                <path d="M295 8 C 320 75, 345 128, 365 182" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.4" />
-                <circle cx="485" cy="64" r="6" fill="#E5BA58" style={{ animation: 'pinPulse 2.6s ease-in-out infinite' }} />
-                <circle cx="485" cy="64" r="14" fill="rgba(229,186,88,0.24)" />
-                <circle cx="322" cy="96" r="5" fill="#F6E299" style={{ animation: 'pinPulse 3s ease-in-out infinite' }} />
-                <circle cx="602" cy="88" r="5.5" fill="#E5BA58" />
+                <rect width="860" height="190" fill="url(#heroMapGlow)" />
+                <path d="M-20 155 Q 280 118, 560 146 T 880 120 L 880 195 L -20 195 Z" fill="rgba(195,148,55,0.2)" />
+                <path d="M40 25 C 240 75, 490 95, 810 38" fill="none" stroke="rgba(229,186,88,0.48)" strokeWidth="2.2" />
+                <path d="M140 175 C 310 115, 510 65, 760 15" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.8" />
+                <path d="M355 8 C 380 75, 405 128, 425 182" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.4" />
+                <circle cx="575" cy="64" r="6" fill="#E5BA58" style={{ animation: 'pinPulse 2.6s ease-in-out infinite' }} />
+                <circle cx="575" cy="64" r="14" fill="rgba(229,186,88,0.24)" />
+                <circle cx="382" cy="96" r="5" fill="#F6E299" style={{ animation: 'pinPulse 3s ease-in-out infinite' }} />
+                <circle cx="712" cy="88" r="5.5" fill="#E5BA58" />
               </svg>
 
               <div className="lg-map-preview-head">
                 <strong>Interactive Ghana Map</strong>
-                <span>Explore homes by location{selectedRegion ? ` · ${selectedRegion}` : ''}</span>
+                <span>Explore homes by location{selectedRegion ? ` · ${selectedRegion}` : ' across all 16 regions'}</span>
               </div>
 
               <span className="btn btn-primary btn-sm lg-map-preview-cta">
                 <MapPin size={14} color="#E5BA58" />
                 Explore Map
+                <ArrowRight size={14} />
               </span>
             </Link>
           </motion.div>
@@ -223,7 +223,7 @@ export default function Home() {
                   ['Connections made', S.connections],
                 ] as const
               ).map(([l, v]) => (
-                <div key={l}>
+                <div key={l} className="stat-item">
                   <div className="stat-num">
                     <CountUp value={Number(v)} />
                   </div>
@@ -394,10 +394,20 @@ export default function Home() {
       </section>
 
       {/* Safety & Trust */}
-      <section className="section" style={{ background: 'linear-gradient(180deg, rgba(16, 40, 32, 0.92), #08130F)', color: '#F8F5ED' }}>
+      <section className="section home-safety-section" style={{ background: 'linear-gradient(180deg, rgba(16, 40, 32, 0.94), #08130F)', color: '#F8F5ED' }}>
         <div className="container">
-          <h2 style={{ color: '#fff' }}>What we do to keep renting safer</h2>
-          <div className="grid g3" style={{ marginTop: '1.5rem' }}>
+          <div className="row between" style={{ marginBottom: '1.5rem', gap: '1rem' }}>
+            <div>
+              <h2 style={{ color: '#fff', marginBottom: '.25rem' }}>What we do to keep renting safer</h2>
+              <p style={{ color: 'rgba(248,245,237,.76)', margin: 0 }}>
+                Built-in verification, transparent Ghana Cedis fees, and nationwide coverage.
+              </p>
+            </div>
+            <Link to="/about" className="btn btn-ghost btn-sm" style={{ color: '#F8F5ED', borderColor: 'rgba(255,255,255,.24)' }}>
+              How we protect renters <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="grid g3">
             {[
               [
                 ShieldCheck,
@@ -415,14 +425,19 @@ export default function Home() {
                 'Tenants pay a flat fee for 30 days of search. Landlords pay a flat fee per listing with zero hidden charges.',
               ],
               [
+                MapPin,
+                'All 16 regions covered',
+                'Browse reviewed rental homes across Greater Accra, Ashanti, Western, Northern, Volta, and every Ghana region.',
+              ],
+              [
                 Flag,
                 'Report suspicious listings',
-                'Every listing includes a direct report action sent straight to our moderation team.',
+                'Every listing includes a direct report action sent straight to our moderation team for fast review.',
               ],
               [
                 LifeBuoy,
                 'Dedicated Ghana support',
-                'Questions about a payment or a listing? Reach us anytime on the Contact page.',
+                'Questions about a payment, viewing, or listing? Reach our support desk anytime from Contact.',
               ],
             ].map(([Icon, t, d]: any) => (
               <div
@@ -432,10 +447,14 @@ export default function Home() {
                   background: 'rgba(255,255,255,.06)',
                   border: '1px solid rgba(255,255,255,.14)',
                   color: '#fff',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '.55rem',
                 }}
               >
-                <Icon color="#E5BA58" />
-                <h3 style={{ color: '#fff', marginTop: '.6rem' }}>{t}</h3>
+                <Icon color="#E5BA58" size={24} />
+                <h3 style={{ color: '#fff', margin: '.2rem 0 0' }}>{t}</h3>
                 <p style={{ color: 'rgba(248,245,237,.82)', margin: 0 }}>{d}</p>
               </div>
             ))}

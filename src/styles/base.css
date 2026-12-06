@@ -16,9 +16,10 @@ p { margin: 0 0 1em; } .muted { color: var(--ink-soft); } .small { font-size: .8
 .stack > * + * { margin-top: 1rem; } .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; } .grow { flex: 1; }
 .grid { display: grid; gap: 1.25rem; } .g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
-.cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+.cards { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); align-items: stretch; }
 @media (max-width: 860px) { .g3, .g4 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+.grid > *, .cards > * { min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Woven Kente-inspired band: the signature motif of the site */
@@ -83,7 +84,7 @@ textarea.input { min-height: 110px; resize: vertical; } .input:focus { outline: 
 .card.flat { box-shadow: var(--glass-specular), var(--shadow-1); }
 .glass { background: var(--glass-bg); backdrop-filter: blur(26px) saturate(1.7); -webkit-backdrop-filter: blur(26px) saturate(1.7); border: 1px solid var(--glass-border); box-shadow: var(--shadow-3), var(--glass-specular); }
 @supports not (backdrop-filter: blur(1px)) { .glass { background: var(--bg-page); } }
-.tilt-3d-wrap { position: relative; border-radius: var(--r-lg); will-change: transform; transform-style: preserve-3d; }
+.tilt-3d-wrap { position: relative; border-radius: var(--r-lg); will-change: transform; transform-style: preserve-3d; height: 100%; min-width: 0; }
 .tilt-3d-sheen { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 3; mix-blend-mode: soft-light; }
 
 .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .22rem .68rem; border-radius: 999px; font-size: .74rem; font-weight: 700; background: rgba(255,255,255,.1); color: var(--ink-heading); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }

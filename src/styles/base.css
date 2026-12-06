@@ -187,56 +187,96 @@ textarea.input { min-height: 110px; resize: vertical; } .input:focus { outline: 
 
 /* Water Glass Press / Click Effect Overlay */
 @keyframes wgCausticPulse {
-  0% { opacity: 0.92; transform: scale(0.92); }
-  55% { opacity: 0.55; transform: scale(1.02); }
+  0% { opacity: 0.96; transform: scale(0.94); }
+  50% { opacity: 0.72; transform: scale(1.01); }
   100% { opacity: 0; transform: scale(1.04); }
 }
 @keyframes wgWaterRing {
-  0% { transform: translate(-50%, -50%) scale(0.06); opacity: 0.95; }
-  60% { opacity: 0.52; }
+  0% { transform: translate(-50%, -50%) scale(0.08); opacity: 0.98; }
+  55% { opacity: 0.72; }
   100% { transform: translate(-50%, -50%) scale(1.06); opacity: 0; }
 }
 @keyframes wgWaterSheen {
-  0% { transform: translateX(-130%) skewX(-22deg); opacity: 0; }
-  35% { opacity: 0.72; }
-  100% { transform: translateX(145%) skewX(-22deg); opacity: 0; }
+  0% { transform: translateX(-135%) skewX(-22deg); opacity: 0; }
+  35% { opacity: 0.85; }
+  100% { transform: translateX(155%) skewX(-22deg); opacity: 0; }
 }
 .wg-ripple-clip {
   position: fixed;
   z-index: 950;
   pointer-events: none;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 8px rgba(172, 232, 255, 0.36);
-  backdrop-filter: blur(3px) saturate(1.35);
-  -webkit-backdrop-filter: blur(3px) saturate(1.35);
+  border: 1.5px solid rgba(14, 116, 144, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -2px 10px rgba(56, 189, 248, 0.34),
+    0 0 16px rgba(56, 189, 248, 0.28);
+  backdrop-filter: blur(4px) saturate(1.65) contrast(1.06);
+  -webkit-backdrop-filter: blur(4px) saturate(1.65) contrast(1.06);
+}
+[data-theme="dark"] .wg-ripple-clip {
+  border-color: rgba(186, 238, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 -2px 10px rgba(125, 211, 252, 0.38),
+    0 0 18px rgba(125, 211, 252, 0.32);
 }
 .wg-water-caustic {
   position: absolute;
   inset: 0;
   background: radial-gradient(
     circle at var(--wg-x, 50%) var(--wg-y, 50%),
-    rgba(255, 255, 255, 0.68) 0%,
-    rgba(196, 242, 255, 0.34) 34%,
-    rgba(229, 186, 88, 0.16) 66%,
-    transparent 100%
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(103, 218, 245, 0.48) 28%,
+    rgba(18, 60, 50, 0.16) 58%,
+    transparent 92%
   );
-  animation: wgCausticPulse 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: wgCausticPulse 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+[data-theme="dark"] .wg-water-caustic {
+  background: radial-gradient(
+    circle at var(--wg-x, 50%) var(--wg-y, 50%),
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(147, 229, 255, 0.45) 32%,
+    rgba(229, 186, 88, 0.22) 64%,
+    transparent 95%
+  );
 }
 .wg-water-ring {
   position: absolute;
   border-radius: 50%;
-  border: 1.75px solid rgba(255, 255, 255, 0.85);
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.24) 0%, rgba(190, 240, 255, 0.14) 52%, transparent 74%);
-  box-shadow: 0 0 16px rgba(190, 242, 255, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.45);
-  animation: wgWaterRing 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  border: 2px solid rgba(14, 96, 118, 0.56);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(56, 189, 248, 0.24) 55%,
+    rgba(255, 255, 255, 0.52) 76%,
+    transparent 90%
+  );
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    0 0 18px rgba(56, 189, 248, 0.52),
+    inset 0 0 12px rgba(255, 255, 255, 0.82);
+  animation: wgWaterRing 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+[data-theme="dark"] .wg-water-ring {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 0 0 1.5px rgba(125, 211, 252, 0.55),
+    0 0 20px rgba(125, 211, 252, 0.6),
+    inset 0 0 12px rgba(255, 255, 255, 0.65);
+}
+.wg-water-ring-2 {
+  border-width: 1.5px;
+  animation-delay: 0.08s;
+  animation-duration: 0.66s;
 }
 .wg-water-sheen {
   position: absolute;
-  inset: -20% 0;
-  width: 48%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: wgWaterSheen 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  inset: -25% 0;
+  width: 54%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.78), rgba(186, 240, 255, 0.45), transparent);
+  animation: wgWaterSheen 0.64s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 button:active:not(:disabled),
 .wg-pressing {

@@ -727,7 +727,7 @@ export function TwiVoiceGuide() {
                 <h1>ForRent AI</h1>
               </div>
               <p className="twi-fp-sub">
-                <span>Twi &amp; English Guide</span>
+                <span>Twi &amp; English</span>
                 <span aria-hidden="true">·</span>
                 <span>{statusText}</span>
               </p>
@@ -778,20 +778,19 @@ export function TwiVoiceGuide() {
         <div className="twi-fp-thread">
           <section className="twi-fp-intro">
             <div className="twi-fp-intro-copy">
-              <h2>Akwaaba! How can I help you rent in Ghana today?</h2>
+              <h2>Akwaaba! Your Twi &amp; English rental guide</h2>
               <p>
-                Ask in Ghanaian Twi or English, say &ldquo;Hello ForRent&rdquo;, or pick a guide
-                below for <strong>{guideTargetInfo.title}</strong>.
+                Ask anything or tap a guide below for <strong>{guideTargetInfo.title}</strong>.
               </p>
             </div>
             <div className="twi-fp-action-row">
               <button type="button" className="btn btn-primary btn-sm" onClick={triggerDescribePage}>
                 <BookOpen size={14} />
-                <span>Describe {guideTargetInfo.title} in Twi</span>
+                <span>Describe {guideTargetInfo.title}</span>
               </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={triggerRoomGuide}>
                 <Building2 size={14} />
-                <span>Rooms &amp; Apartments Guide</span>
+                <span>Rooms &amp; Apartments</span>
               </button>
               <Link
                 to="/regions"

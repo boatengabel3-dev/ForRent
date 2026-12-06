@@ -4,7 +4,17 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Building2, KeyRound, MailCheck, ArrowLeft } from 'lucide-react'
+import {
+  ArrowLeft,
+  Building2,
+  Check,
+  KeyRound,
+  Lock,
+  Mail,
+  MailCheck,
+  Phone,
+  User,
+} from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { signupSchema } from '../../lib/validators'
 import { normalizeGhPhone } from '../../lib/format'
@@ -105,7 +115,7 @@ export function GoogleButton({
       setErr(
         msg.includes('provider') || msg.includes('enabled')
           ? 'Google sign-in is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard.'
-          : error.message,
+          : error.message
       )
       return ''
     }
@@ -146,7 +156,7 @@ export function GoogleButton({
         setErr(
           msg.includes('provider') || msg.includes('enabled')
             ? 'Google sign-in is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard.'
-            : error.message,
+            : error.message
         )
         setBusy(false)
         return
@@ -227,7 +237,7 @@ function AcctCard({
   return (
     <motion.button
       type="button"
-      whileHover={{ y: -5, rotateX: 3, scale: 1.018 }}
+      whileHover={{ y: -4, scale: 1.015 }}
       whileTap={{ scale: 0.97, y: 1 }}
       transition={{ type: 'spring', stiffness: 340, damping: 24 }}
       style={{ transformPerspective: 850 }}
@@ -324,37 +334,61 @@ export default function Signup() {
   }
 
   return (
-    <div className="auth">
-      <AuthArt title="Your next home is waiting." />
-      <div className="auth-pane">
+    <div className="auth-liquid-shell">
+      <img
+        src={MEDIA.authInterior}
+        alt="Sunlit modern interior living room in Accra, Ghana"
+        className="auth-liquid-bg"
+        referrerPolicy="no-referrer"
+      />
+      <div className="auth-liquid-scrim" aria-hidden="true" />
+
+      <header className="auth-liquid-topbar">
+        <Logo to="/" />
+        <div className="row" style={{ gap: '.5rem' }}>
+          <span className="nav-currency-pill">GH₵</span>
+          <Link to="/login" className="btn btn-gold btn-sm nav-cta">
+            Log In
+          </Link>
+        </div>
+      </header>
+
+      <main className="auth-liquid-main">
+        <div className="auth-liquid-hero-copy">
+          <h1>Create Your Account</h1>
+          <p>Your next home is waiting in Ghana</p>
+        </div>
+
         <motion.div
-          className="auth-card glass"
-          style={{ width: 'min(580px,100%)' }}
-          initial={{ opacity: 0, y: 24 }}
+          className="auth-liquid-card wide"
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.4 }}
         >
           {sent ? (
-            <div className="center stack">
-              <MailCheck size={44} color="#123C32" />
-              <h2>Check your email</h2>
-              <p>
+            <div className="center stack" style={{ paddingBlock: '1rem' }}>
+              <MailCheck size={44} color="#E5BA58" />
+              <h2 style={{ color: '#FFFFFF', margin: 0 }}>Check your email</h2>
+              <p style={{ color: 'rgba(247,246,241,0.82)', maxWidth: '40ch' }}>
                 We sent a confirmation link to <b>{sent}</b>. Open it to activate your account,
                 then log in.
               </p>
-              <Link className="btn btn-primary" to="/login">
+              <Link className="btn btn-gold" to="/login">
                 Go to login
               </Link>
             </div>
           ) : (
             <>
-              <div className="row between" style={{ marginBottom: '.8rem' }}>
-                <Link to="/" className="auth-back-link">
+              <div className="row between" style={{ marginBottom: '.85rem' }}>
+                <Link to="/" className="auth-back-link" style={{ color: '#E5BA58' }}>
                   <ArrowLeft size={15} />
                   Back to Welcome
                 </Link>
+                <span className="small" style={{ color: 'rgba(247,246,241,0.7)' }}>
+                  Step 1 of 2
+                </span>
               </div>
-              <h2 style={{ fontSize: '1.9rem' }}>Create your account</h2>
+
               <div className="acct-grid">
                 <AcctCard
                   role={role}
@@ -377,6 +411,7 @@ export default function Signup() {
                   img={MEDIA.landlordCard}
                 />
               </div>
+
               <AnimatePresence>
                 {role && (
                   <motion.form
@@ -393,68 +428,90 @@ export default function Signup() {
                     <div className="form-grid">
                       <div className="field">
                         <label htmlFor="s-name">Full name</label>
-                        <input
-                          id="s-name"
-                          className="input"
-                          autoComplete="name"
-                          {...register('full_name')}
-                        />
+                        <div className="lg-icon-input">
+                          <User size={16} aria-hidden="true" />
+                          <input
+                            id="s-name"
+                            className="input"
+                            autoComplete="name"
+                            placeholder="Kwame Boateng"
+                            {...register('full_name')}
+                          />
+                        </div>
                         {errors.full_name && (
                           <span className="error">{errors.full_name.message}</span>
                         )}
                       </div>
                       <div className="field">
                         <label htmlFor="s-phone">Phone number</label>
-                        <input
-                          id="s-phone"
-                          className="input"
-                          inputMode="tel"
-                          placeholder="024 123 4567 or +233…"
-                          autoComplete="tel"
-                          {...register('phone')}
-                        />
+                        <div className="lg-icon-input">
+                          <Phone size={16} aria-hidden="true" />
+                          <input
+                            id="s-phone"
+                            className="input"
+                            inputMode="tel"
+                            placeholder="024 123 4567 or +233…"
+                            autoComplete="tel"
+                            {...register('phone')}
+                          />
+                        </div>
                         {errors.phone && <span className="error">{errors.phone.message}</span>}
                       </div>
                     </div>
+
                     <div className="field">
                       <label htmlFor="s-email">Email address</label>
-                      <input
-                        id="s-email"
-                        type="email"
-                        className="input"
-                        autoComplete="email"
-                        {...register('email')}
-                      />
+                      <div className="lg-icon-input">
+                        <Mail size={16} aria-hidden="true" />
+                        <input
+                          id="s-email"
+                          type="email"
+                          className="input"
+                          autoComplete="email"
+                          placeholder="name@example.com"
+                          {...register('email')}
+                        />
+                      </div>
                       {errors.email && <span className="error">{errors.email.message}</span>}
                     </div>
+
                     <div className="form-grid">
                       <div className="field">
                         <label htmlFor="s-pw">Password</label>
-                        <input
-                          id="s-pw"
-                          type="password"
-                          className="input"
-                          autoComplete="new-password"
-                          {...register('password')}
-                        />
+                        <div className="lg-icon-input">
+                          <Lock size={16} aria-hidden="true" />
+                          <input
+                            id="s-pw"
+                            type="password"
+                            className="input"
+                            autoComplete="new-password"
+                            placeholder="Create password"
+                            {...register('password')}
+                          />
+                        </div>
                         {errors.password && (
                           <span className="error">{errors.password.message}</span>
                         )}
                       </div>
                       <div className="field">
                         <label htmlFor="s-cpw">Confirm password</label>
-                        <input
-                          id="s-cpw"
-                          type="password"
-                          className="input"
-                          autoComplete="new-password"
-                          {...register('confirm')}
-                        />
+                        <div className="lg-icon-input">
+                          <Lock size={16} aria-hidden="true" />
+                          <input
+                            id="s-cpw"
+                            type="password"
+                            className="input"
+                            autoComplete="new-password"
+                            placeholder="Repeat password"
+                            {...register('confirm')}
+                          />
+                        </div>
                         {errors.confirm && (
                           <span className="error">{errors.confirm.message}</span>
                         )}
                       </div>
                     </div>
+
                     {role === 'tenant' ? (
                       <div className="form-grid">
                         <div className="field">
@@ -463,6 +520,7 @@ export default function Signup() {
                             id="s-loc"
                             className="input"
                             list="cities"
+                            placeholder="e.g. East Legon, Accra"
                             {...register('preferred_location')}
                           />
                           <datalist id="cities">
@@ -535,35 +593,64 @@ export default function Signup() {
                             {...register('location')}
                           />
                         </div>
-                        <p className="hint" style={{ gridColumn: '1 / -1', marginTop: '-.4rem' }}>
+                        <p
+                          className="hint"
+                          style={{
+                            gridColumn: '1 / -1',
+                            marginTop: '-.4rem',
+                            color: 'rgba(247,246,241,0.72)',
+                          }}
+                        >
                           You can add a profile photo and optional identification in Profile
                           Settings after confirming your email.
                         </p>
                       </div>
                     )}
+
                     {serverErr && (
                       <p className="alert bad" role="alert">
                         {serverErr}
                       </p>
                     )}
-                    <button className="btn btn-primary btn-block" disabled={isSubmitting}>
+
+                    <button className="btn btn-gold btn-block" disabled={isSubmitting}>
                       {isSubmitting ? 'Creating account…' : `Create ${role} account`}
                     </button>
                   </motion.form>
                 )}
               </AnimatePresence>
-              {!role && <p className="hint center">Choose an account type to continue.</p>}
-              <p className="small center" style={{ marginTop: '1rem' }}>
-                Already have an account? <Link to="/login">Log in</Link>
-              </p>
-              <p className="hint center">
-                By signing up you agree to the <Link to="/terms">Terms</Link> and{' '}
-                <Link to="/privacy">Privacy Policy</Link>.
-              </p>
+
+              {!role && (
+                <p className="hint center" style={{ color: 'rgba(247,246,241,0.76)' }}>
+                  Choose an account type to continue.
+                </p>
+              )}
             </>
           )}
         </motion.div>
-      </div>
+
+        {!sent && (
+          <div className="auth-liquid-alt-row" style={{ width: 'min(600px, 100%)' }}>
+            <p className="small center" style={{ margin: 0, color: 'rgba(247,246,241,0.85)' }}>
+              Already have an account?{' '}
+              <Link to="/login" style={{ color: '#E5BA58', fontWeight: 700 }}>
+                Log in
+              </Link>
+            </p>
+            <p className="hint center" style={{ margin: 0, color: 'rgba(247,246,241,0.68)' }}>
+              By signing up you agree to the{' '}
+              <Link to="/terms" style={{ color: '#E5BA58' }}>
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" style={{ color: '#E5BA58' }}>
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          </div>
+        )}
+      </main>
     </div>
   )
 }

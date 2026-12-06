@@ -4,11 +4,13 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion } from 'framer-motion'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Lock, Mail } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth, homeFor } from '../../context/AuthContext'
 import { loginSchema } from '../../lib/validators'
-import { AuthArt, GoogleButton } from './Signup'
+import { MEDIA } from '../../lib/media'
+import { Logo } from '../../components/Common'
+import { GoogleButton } from './Signup'
 
 export default function Login() {
   const nav = useNavigate()
@@ -49,23 +51,44 @@ export default function Login() {
   }
 
   return (
-    <div className="auth">
-      <AuthArt title="Welcome back to your next chapter." />
-      <div className="auth-pane">
+    <div className="auth-liquid-shell">
+      <img
+        src={MEDIA.authInterior}
+        alt="Architectural modern residence interior in Ghana"
+        className="auth-liquid-bg"
+        referrerPolicy="no-referrer"
+      />
+      <div className="auth-liquid-scrim" aria-hidden="true" />
+
+      <header className="auth-liquid-topbar">
+        <Logo to="/" />
+        <div className="row" style={{ gap: '.5rem' }}>
+          <span className="nav-currency-pill">GH₵</span>
+          <Link to="/signup" className="btn btn-gold btn-sm nav-cta">
+            Sign Up
+          </Link>
+        </div>
+      </header>
+
+      <main className="auth-liquid-main">
+        <div className="auth-liquid-hero-copy">
+          <h1>Welcome Home</h1>
+          <p>Your next home is waiting in Ghana</p>
+        </div>
+
         <motion.div
-          className="auth-card glass"
-          initial={{ opacity: 0, y: 24 }}
+          className="auth-liquid-card"
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
+          transition={{ duration: 0.4 }}
         >
-          <div className="row between" style={{ marginBottom: '.8rem' }}>
+          <div className="row between" style={{ marginBottom: '.85rem' }}>
             <Link to="/" className="auth-back-link">
               <ArrowLeft size={15} />
               Back to Welcome
             </Link>
+            <span className="small muted">Sign in</span>
           </div>
-
-          <h2 style={{ fontSize: '1.9rem' }}>Log in</h2>
 
           {!isConfigured && (
             <p className="alert" style={{ marginBottom: '1rem' }}>
@@ -76,25 +99,33 @@ export default function Login() {
           <form onSubmit={handleSubmit(onSubmit)} noValidate>
             <div className="field">
               <label htmlFor="l-email">Email</label>
-              <input
-                id="l-email"
-                type="email"
-                autoComplete="email"
-                className="input"
-                {...register('email')}
-              />
+              <div className="lg-icon-input">
+                <Mail size={16} aria-hidden="true" />
+                <input
+                  id="l-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  className="input"
+                  {...register('email')}
+                />
+              </div>
               {errors.email && <span className="error">{errors.email.message}</span>}
             </div>
 
             <div className="field">
               <label htmlFor="l-pw">Password</label>
-              <input
-                id="l-pw"
-                type="password"
-                autoComplete="current-password"
-                className="input"
-                {...register('password')}
-              />
+              <div className="lg-icon-input">
+                <Lock size={16} aria-hidden="true" />
+                <input
+                  id="l-pw"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="input"
+                  {...register('password')}
+                />
+              </div>
               {errors.password && <span className="error">{errors.password.message}</span>}
             </div>
 
@@ -104,23 +135,31 @@ export default function Login() {
               </p>
             )}
 
-            <button className="btn btn-primary btn-block" disabled={isSubmitting}>
-              {isSubmitting ? 'Logging in…' : 'Log in'}
+            <button className="btn btn-gold btn-block" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in…' : 'Sign In'}
             </button>
 
-            <p className="small" style={{ marginTop: '.85rem', marginBottom: 0 }}>
-              <Link to="/forgot-password">Forgot password?</Link>
+            <p className="small center" style={{ marginTop: '.85rem', marginBottom: 0 }}>
+              <Link to="/forgot-password" style={{ color: 'rgba(247,246,241,0.78)' }}>
+                Forgot Password?
+              </Link>
             </p>
           </form>
-
-          <div className="divider-or">or</div>
-          <GoogleButton redirectTo={loc.state?.from} />
-
-          <p className="small center" style={{ marginTop: '1rem', marginBottom: 0 }}>
-            New to ForRent? <Link to="/signup">Create an account</Link>
-          </p>
         </motion.div>
-      </div>
+
+        <div className="auth-liquid-alt-row">
+          <div className="divider-or" style={{ margin: '.25rem 0' }}>
+            or
+          </div>
+          <GoogleButton redirectTo={loc.state?.from} />
+          <p className="small center" style={{ margin: '.25rem 0 0', color: 'rgba(247,246,241,0.82)' }}>
+            New to ForRent?{' '}
+            <Link to="/signup" style={{ color: '#E5BA58', fontWeight: 700 }}>
+              Sign Up
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   )
 }

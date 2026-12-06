@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { List, Map as MapIcon, MapPin, Mic, Search, SlidersHorizontal, X } from 'lucide-react'
+import {
+  List,
+  Map as MapIcon,
+  MapPin,
+  Mic,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useEntitled } from '../../lib/hooks'
 import { useAccessibility } from '../../context/AccessibilityContext'
@@ -12,10 +21,12 @@ import { haversineKm } from '../../lib/format'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { ExplorePropertyMap, cityCoordsFor } from '../../components/PropertyMap'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import { Empty, Pager, PropertyCardSkeleton } from '../../components/Common'
 import { Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
 import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
+import type { PropertyCardData } from '../../lib/types'
 
 const PAGE = 12
 const clean = (s: string) => s.replace(/[%,()*]/g, ' ').trim()
@@ -28,15 +39,22 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const { selectedRegion, regionCounts } = useRegion()
   const [sp, setSp] = useSearchParams()
   const [page, setPage] = useState(0)
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
+  const [viewMode, setViewMode] = useState<'list' | 'map'>(() =>
+    sp.get('view') === 'map' ? 'map' : 'list'
+  )
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [showVoice, setShowVoice] = useState(false)
-  const [landmarkCenter, setLandmarkCenter] = useState<{ name: string; lat: number; lng: number } | null>(null)
+  const [landmarkCenter, setLandmarkCenter] = useState<{
+    name: string
+    lat: number
+    lng: number
+  } | null>(null)
   const [radiusKm, setRadiusKm] = useState<string>('')
   const [voiceInput, setVoiceInput] = useState('')
   const [voiceBusy, setVoiceBusy] = useState(false)
   const [voiceError, setVoiceError] = useState('')
   const [pendingVoiceFilters, setPendingVoiceFilters] = useState<Record<string, any> | null>(null)
+  const [bookingProp, setBookingProp] = useState<PropertyCardData | null>(null)
 
   const canFilterAll = entitled || !isConfigured
 
@@ -48,6 +66,10 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       ? selectedRegion
       : ''
 
+  useEffect(() => {
+    if (sp.get('view') === 'map') setViewMode('map')
+  }, [sp])
+
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp)
     v ? n.set(k, v) : n.delete(k)
@@ -57,7 +79,6 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     setPage(0)
   }
 
-  // Sync URL ?landmark=... parameter to Ghanaian landmark coordinates if matched
   useEffect(() => {
     const lmParam = g('landmark').trim().toLowerCase()
     if (!lmParam) return
@@ -91,7 +112,10 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     queryKey: ['search', sp.toString(), effectiveRegion, page],
     enabled: isConfigured && entitled,
     queryFn: async () => {
-      let q = supabase.from('properties').select(SELECT, { count: 'exact' }).eq('listing_status', 'published')
+      let q = supabase
+        .from('properties')
+        .select(SELECT, { count: 'exact' })
+        .eq('listing_status', 'published')
       if (effectiveRegion) q = q.eq('region', effectiveRegion)
       if (g('city')) q = q.ilike('city', `%${clean(g('city'))}%`)
       if (g('district')) q = q.ilike('district', `%${clean(g('district'))}%`)
@@ -102,9 +126,13 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       if (g('beds')) q = q.gte('bedrooms', Number(g('beds')))
       if (g('baths')) q = q.gte('bathrooms', Number(g('baths')))
       if (g('furnished')) q = q.eq('furnished', g('furnished'))
-      for (const k of ['parking', 'water', 'electricity', 'security']) if (g(k) === '1') q = q.eq(k, true)
+      if (g('verified') === '1') q = q.eq('landlord_verified', true)
+      for (const k of ['parking', 'water', 'electricity', 'security'])
+        if (g(k) === '1') q = q.eq(k, true)
       if (g('avail') === '1') q = q.eq('availability_status', 'available')
-      const { data, count, error } = await q.order('published_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1)
+      const { data, count, error } = await q
+        .order('published_at', { ascending: false })
+        .range(page * PAGE, page * PAGE + PAGE - 1)
       if (error) throw error
       return { rows: (data ?? []).map(toCard), count: count ?? 0 }
     },
@@ -113,10 +141,12 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const previews = useQuery({
     queryKey: ['previews', 12],
     enabled: isConfigured && !entitled && !loading,
-    queryFn: async () => ((await supabase.rpc('get_property_previews', { p_limit: 12 })).data ?? []) as any[],
+    queryFn: async () =>
+      ((await supabase.rpc('get_property_previews', { p_limit: 12 })).data ?? []) as any[],
   })
 
-  const previewSource = isConfigured && (previews.data?.length ?? 0) > 0 ? previews.data! : SHOWCASE_PROPERTIES
+  const previewSource =
+    isConfigured && (previews.data?.length ?? 0) > 0 ? previews.data! : SHOWCASE_PROPERTIES
 
   const previewRows = useMemo(
     () =>
@@ -124,14 +154,21 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         (p: any) =>
           (!g('city') || p.city.toLowerCase().includes(g('city').toLowerCase())) &&
           (!effectiveRegion || p.region === effectiveRegion) &&
-          (!g('district') || String(p.district ?? '').toLowerCase().includes(g('district').toLowerCase())) &&
-          (!g('area') || String(p.neighbourhood ?? '').toLowerCase().includes(g('area').toLowerCase())) &&
+          (!g('district') ||
+            String(p.district ?? '')
+              .toLowerCase()
+              .includes(g('district').toLowerCase())) &&
+          (!g('area') ||
+            String(p.neighbourhood ?? '')
+              .toLowerCase()
+              .includes(g('area').toLowerCase())) &&
           (!g('type') || p.property_type === g('type')) &&
           (!g('min') || p.monthly_rent >= Number(g('min')) * 100) &&
           (!g('max') || p.monthly_rent <= Number(g('max')) * 100) &&
           (!g('beds') || p.bedrooms >= Number(g('beds'))) &&
           (!g('baths') || p.bathrooms >= Number(g('baths'))) &&
           (!g('furnished') || p.furnished === g('furnished')) &&
+          (g('verified') !== '1' || Boolean(p.landlord_verified)) &&
           (g('parking') !== '1' || Boolean(p.parking)) &&
           (g('water') !== '1' || Boolean(p.water)) &&
           (g('electricity') !== '1' || Boolean(p.electricity)) &&
@@ -148,9 +185,14 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     const maxKm = radiusKm ? Number(radiusKm) : 0
     return baseRows
       .map((p: any) => {
-        const hasExact = p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
-        const coords = hasExact ? { lat: Number(p.latitude), lng: Number(p.longitude) } : cityCoordsFor(p.city)
-        const dist = coords ? haversineKm(coords.lat, coords.lng, landmarkCenter.lat, landmarkCenter.lng) : 999
+        const hasExact =
+          p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
+        const coords = hasExact
+          ? { lat: Number(p.latitude), lng: Number(p.longitude) }
+          : cityCoordsFor(p.city)
+        const dist = coords
+          ? haversineKm(coords.lat, coords.lng, landmarkCenter.lat, landmarkCenter.lng)
+          : 999
         return { p, dist }
       })
       .filter((x) => !maxKm || x.dist <= maxKm)
@@ -167,6 +209,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     g('min'),
     g('baths'),
     g('furnished'),
+    g('verified'),
     g('parking'),
     g('water'),
     g('electricity'),
@@ -184,18 +227,54 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       clear: () => set('region', ''),
     })
   }
-  if (g('city')) activeChips.push({ key: 'city', label: `City: ${g('city')}`, clear: () => set('city', '') })
-  if (g('type')) activeChips.push({ key: 'type', label: typeLabel(g('type')), clear: () => set('type', '') })
-  if (g('max')) activeChips.push({ key: 'max', label: `Up to GH₵${Number(g('max')).toLocaleString()}`, clear: () => set('max', '') })
-  if (g('beds')) activeChips.push({ key: 'beds', label: `${g('beds')}+ beds`, clear: () => set('beds', '') })
-  if (g('area')) activeChips.push({ key: 'area', label: `Area: ${g('area')}`, clear: () => set('area', '') })
-  if (g('min')) activeChips.push({ key: 'min', label: `Min GH₵${Number(g('min')).toLocaleString()}`, clear: () => set('min', '') })
-  if (g('baths')) activeChips.push({ key: 'baths', label: `${g('baths')}+ baths`, clear: () => set('baths', '') })
-  if (g('furnished')) activeChips.push({ key: 'furnished', label: g('furnished').replace('_', '-'), clear: () => set('furnished', '') })
+  if (g('city'))
+    activeChips.push({ key: 'city', label: `City: ${g('city')}`, clear: () => set('city', '') })
+  if (g('type'))
+    activeChips.push({
+      key: 'type',
+      label: typeLabel(g('type')),
+      clear: () => set('type', ''),
+    })
+  if (g('max'))
+    activeChips.push({
+      key: 'max',
+      label: `Up to GH₵${Number(g('max')).toLocaleString()}`,
+      clear: () => set('max', ''),
+    })
+  if (g('beds'))
+    activeChips.push({ key: 'beds', label: `${g('beds')}+ beds`, clear: () => set('beds', '') })
+  if (g('area'))
+    activeChips.push({ key: 'area', label: `Area: ${g('area')}`, clear: () => set('area', '') })
+  if (g('min'))
+    activeChips.push({
+      key: 'min',
+      label: `Min GH₵${Number(g('min')).toLocaleString()}`,
+      clear: () => set('min', ''),
+    })
+  if (g('baths'))
+    activeChips.push({
+      key: 'baths',
+      label: `${g('baths')}+ baths`,
+      clear: () => set('baths', ''),
+    })
+  if (g('furnished'))
+    activeChips.push({
+      key: 'furnished',
+      label: g('furnished').replace('_', '-'),
+      clear: () => set('furnished', ''),
+    })
+  if (g('verified') === '1')
+    activeChips.push({
+      key: 'verified',
+      label: 'Verified only',
+      clear: () => set('verified', ''),
+    })
   if (landmarkCenter) {
     activeChips.push({
       key: 'landmark',
-      label: radiusKm ? `Within ${radiusKm} km of ${landmarkCenter.name}` : `Near ${landmarkCenter.name}`,
+      label: radiusKm
+        ? `Within ${radiusKm} km of ${landmarkCenter.name}`
+        : `Near ${landmarkCenter.name}`,
       clear: () => {
         setLandmarkCenter(null)
         setRadiusKm('')
@@ -222,7 +301,9 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       const res = await apiJson('/api/ai/voice-search', { body: { query: q, language } })
       setPendingVoiceFilters(res.filters || {})
     } catch (e: any) {
-      setVoiceError(e?.message || 'Could not interpret voice search right now. Use manual filters below.')
+      setVoiceError(
+        e?.message || 'Could not interpret voice search right now. Use manual filters below.'
+      )
     } finally {
       setVoiceBusy(false)
     }
@@ -233,9 +314,12 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     const next = new URLSearchParams()
     if (pendingVoiceFilters.city) next.set('city', String(pendingVoiceFilters.city))
     if (pendingVoiceFilters.region) next.set('region', String(pendingVoiceFilters.region))
-    if (pendingVoiceFilters.neighbourhood) next.set('area', String(pendingVoiceFilters.neighbourhood))
-    if (pendingVoiceFilters.landmarkQuery) next.set('landmark', String(pendingVoiceFilters.landmarkQuery))
-    if (pendingVoiceFilters.property_type) next.set('type', String(pendingVoiceFilters.property_type))
+    if (pendingVoiceFilters.neighbourhood)
+      next.set('area', String(pendingVoiceFilters.neighbourhood))
+    if (pendingVoiceFilters.landmarkQuery)
+      next.set('landmark', String(pendingVoiceFilters.landmarkQuery))
+    if (pendingVoiceFilters.property_type)
+      next.set('type', String(pendingVoiceFilters.property_type))
     if (pendingVoiceFilters.beds) next.set('beds', String(pendingVoiceFilters.beds))
     if (pendingVoiceFilters.baths) next.set('baths', String(pendingVoiceFilters.baths))
     if (pendingVoiceFilters.min) next.set('min', String(pendingVoiceFilters.min))
@@ -258,7 +342,9 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   }
 
   const totalMatches = isConfigured && entitled ? full.data?.count ?? rows.length : rows.length
-  const effectiveRegionCount = effectiveRegion ? regionCounts[effectiveRegion] ?? totalMatches : totalMatches
+  const effectiveRegionCount = effectiveRegion
+    ? regionCounts[effectiveRegion] ?? totalMatches
+    : totalMatches
 
   const body = (
     <>
@@ -304,6 +390,57 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         </div>
       </div>
 
+      {/* Quick Horizontal Pill Filters */}
+      <div className="filter-pills-row" style={{ marginBottom: '.85rem' }}>
+        <button
+          type="button"
+          className={`filter-pill${g('verified') === '1' ? ' active' : ''}`}
+          onClick={() => set('verified', g('verified') === '1' ? '' : '1')}
+        >
+          <ShieldCheck size={14} color="#8EF0BE" /> Verified
+        </button>
+        <button
+          type="button"
+          className={`filter-pill${g('max') === '2000' ? ' active' : ''}`}
+          onClick={() => set('max', g('max') === '2000' ? '' : '2000')}
+        >
+          Under GH₵2,000
+        </button>
+        <button
+          type="button"
+          className={`filter-pill${g('type') === 'chamber_hall_self_contained' ? ' active' : ''}`}
+          onClick={() =>
+            set(
+              'type',
+              g('type') === 'chamber_hall_self_contained' ? '' : 'chamber_hall_self_contained'
+            )
+          }
+        >
+          Chamber &amp; Hall
+        </button>
+        <button
+          type="button"
+          className={`filter-pill${g('type') === 'one_bedroom' ? ' active' : ''}`}
+          onClick={() => set('type', g('type') === 'one_bedroom' ? '' : 'one_bedroom')}
+        >
+          1-Bed
+        </button>
+        <button
+          type="button"
+          className={`filter-pill${g('type') === 'two_bedroom' ? ' active' : ''}`}
+          onClick={() => set('type', g('type') === 'two_bedroom' ? '' : 'two_bedroom')}
+        >
+          2-Bed
+        </button>
+        <button
+          type="button"
+          className={`filter-pill${g('furnished') === 'furnished' ? ' active' : ''}`}
+          onClick={() => set('furnished', g('furnished') === 'furnished' ? '' : 'furnished')}
+        >
+          Furnished
+        </button>
+      </div>
+
       <div className="explore-region-banner">
         <div className="row" style={{ gap: '.55rem' }}>
           <MapPin size={16} color="var(--gold-2)" aria-hidden="true" />
@@ -330,7 +467,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             selectedRegion && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-gold btn-sm"
                 onClick={() => set('region', selectedRegion)}
               >
                 Use my region ({selectedRegion})
@@ -445,29 +582,56 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
                   }}
                 />
               </div>
-              {voiceError && <div className="alert bad" style={{ marginTop: '.6rem' }}>{voiceError}</div>}
+              {voiceError && (
+                <div className="alert bad" style={{ marginTop: '.6rem' }}>
+                  {voiceError}
+                </div>
+              )}
               {pendingVoiceFilters && (
                 <div className="alert ok stack" style={{ gap: '.45rem', marginTop: '.6rem' }}>
                   <div className="row between">
                     <strong>Confirm voice filters before searching</strong>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPendingVoiceFilters(null)}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setPendingVoiceFilters(null)}
+                    >
                       Dismiss
                     </button>
                   </div>
-                  {pendingVoiceFilters.explanation && <span className="small">{pendingVoiceFilters.explanation}</span>}
+                  {pendingVoiceFilters.explanation && (
+                    <span className="small">{pendingVoiceFilters.explanation}</span>
+                  )}
                   <div className="chips">
-                    {pendingVoiceFilters.city && <span className="chip">City: {pendingVoiceFilters.city}</span>}
-                    {pendingVoiceFilters.neighbourhood && <span className="chip">Area: {pendingVoiceFilters.neighbourhood}</span>}
-                    {pendingVoiceFilters.landmarkQuery && <span className="chip">Near: {pendingVoiceFilters.landmarkQuery}</span>}
-                    {pendingVoiceFilters.property_type && (
-                      <span className="chip">Type: {typeLabel(pendingVoiceFilters.property_type)}</span>
+                    {pendingVoiceFilters.city && (
+                      <span className="chip">City: {pendingVoiceFilters.city}</span>
                     )}
-                    {pendingVoiceFilters.beds ? <span className="chip">{pendingVoiceFilters.beds}+ beds</span> : null}
+                    {pendingVoiceFilters.neighbourhood && (
+                      <span className="chip">Area: {pendingVoiceFilters.neighbourhood}</span>
+                    )}
+                    {pendingVoiceFilters.landmarkQuery && (
+                      <span className="chip">Near: {pendingVoiceFilters.landmarkQuery}</span>
+                    )}
+                    {pendingVoiceFilters.property_type && (
+                      <span className="chip">
+                        Type: {typeLabel(pendingVoiceFilters.property_type)}
+                      </span>
+                    )}
+                    {pendingVoiceFilters.beds ? (
+                      <span className="chip">{pendingVoiceFilters.beds}+ beds</span>
+                    ) : null}
                     {pendingVoiceFilters.max ? (
-                      <span className="chip">Max GH₵{Number(pendingVoiceFilters.max).toLocaleString()}</span>
+                      <span className="chip">
+                        Max GH₵{Number(pendingVoiceFilters.max).toLocaleString()}
+                      </span>
                     ) : null}
                   </div>
-                  <button type="button" className="btn btn-gold btn-sm" style={{ justifySelf: 'start' }} onClick={applyVoiceFilters}>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-sm"
+                    style={{ justifySelf: 'start' }}
+                    onClick={applyVoiceFilters}
+                  >
                     Apply filters
                   </button>
                 </div>
@@ -486,18 +650,65 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
               transition={{ duration: 0.22 }}
             >
               <div className="explore-advanced-grid">
-                <select className="input" disabled={!canFilterAll} value={effectiveRegion} onChange={(e) => set('region', e.target.value)} aria-label="Region">
+                <select
+                  className="input"
+                  disabled={!canFilterAll}
+                  value={effectiveRegion}
+                  onChange={(e) => set('region', e.target.value)}
+                  aria-label="Region"
+                >
                   <option value="">All 16 regions</option>
-                  {REGIONS.map((r) => <option key={r}>{r}</option>)}
+                  {REGIONS.map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
                 </select>
-                <input className="input" disabled={!canFilterAll} placeholder="District" value={g('district')} onChange={(e) => set('district', e.target.value)} aria-label="District" />
-                <input className="input" disabled={!canFilterAll} placeholder="Neighbourhood" value={g('area')} onChange={(e) => set('area', e.target.value)} aria-label="Neighbourhood" />
-                <input className="input" disabled={!canFilterAll} type="number" min={0} placeholder="Min rent (GH₵)" value={g('min')} onChange={(e) => set('min', e.target.value)} aria-label="Minimum rent" />
-                <select className="input" disabled={!canFilterAll} value={g('baths')} onChange={(e) => set('baths', e.target.value)} aria-label="Bathrooms">
+                <input
+                  className="input"
+                  disabled={!canFilterAll}
+                  placeholder="District"
+                  value={g('district')}
+                  onChange={(e) => set('district', e.target.value)}
+                  aria-label="District"
+                />
+                <input
+                  className="input"
+                  disabled={!canFilterAll}
+                  placeholder="Neighbourhood"
+                  value={g('area')}
+                  onChange={(e) => set('area', e.target.value)}
+                  aria-label="Neighbourhood"
+                />
+                <input
+                  className="input"
+                  disabled={!canFilterAll}
+                  type="number"
+                  min={0}
+                  placeholder="Min rent (GH₵)"
+                  value={g('min')}
+                  onChange={(e) => set('min', e.target.value)}
+                  aria-label="Minimum rent"
+                />
+                <select
+                  className="input"
+                  disabled={!canFilterAll}
+                  value={g('baths')}
+                  onChange={(e) => set('baths', e.target.value)}
+                  aria-label="Bathrooms"
+                >
                   <option value="">Any bathrooms</option>
-                  {[1, 2, 3].map((n) => <option key={n} value={n}>{n}+ bathrooms</option>)}
+                  {[1, 2, 3].map((n) => (
+                    <option key={n} value={n}>
+                      {n}+ bathrooms
+                    </option>
+                  ))}
                 </select>
-                <select className="input" disabled={!canFilterAll} value={g('furnished')} onChange={(e) => set('furnished', e.target.value)} aria-label="Furnishing">
+                <select
+                  className="input"
+                  disabled={!canFilterAll}
+                  value={g('furnished')}
+                  onChange={(e) => set('furnished', e.target.value)}
+                  aria-label="Furnishing"
+                >
                   <option value="">Any furnishing</option>
                   <option value="unfurnished">Unfurnished</option>
                   <option value="semi_furnished">Semi-furnished</option>
@@ -575,6 +786,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
               properties={rows}
               landmarkCenter={landmarkCenter}
               onLandmarkChange={setLandmarkCenter}
+              onBookViewing={(prop) => setBookingProp(prop)}
             />
           </div>
         )}
@@ -588,7 +800,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             >
               {rows.map((p: any) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} />
+                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
@@ -600,8 +812,11 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
               exit={{ opacity: 0 }}
             >
               <Empty title="No properties match these filters">
-                <p>No active listings currently match that exact combination. Broaden your budget, area, or radius.</p>
-                <button type="button" className="btn btn-primary btn-sm" onClick={resetAllFilters}>
+                <p>
+                  No active listings currently match that exact combination. Broaden your budget,
+                  area, or radius.
+                </p>
+                <button type="button" className="btn btn-gold btn-sm" onClick={resetAllFilters}>
                   Broaden search (reset all filters)
                 </button>
               </Empty>
@@ -611,8 +826,16 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         {isConfigured && entitled && (full.data?.count ?? 0) > PAGE && (
           <Pager page={page} setPage={setPage} total={full.data!.count} size={PAGE} />
         )}
-        {full.isError && <div className="alert bad">Could not load properties. Please try again.</div>}
+        {full.isError && (
+          <div className="alert bad">Could not load properties. Please try again.</div>
+        )}
       </div>
+
+      <ViewingBookingSheet
+        property={bookingProp}
+        open={Boolean(bookingProp)}
+        onClose={() => setBookingProp(null)}
+      />
     </>
   )
   return embedded ? body : <div className="container section">{body}</div>

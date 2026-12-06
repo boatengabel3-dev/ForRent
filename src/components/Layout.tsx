@@ -197,8 +197,12 @@ export function RequireAccess() {
     return <Navigate to="/pay" state={{ from: `${loc.pathname}${loc.search}` }} replace />
   }
   if (!regionReady) return <PageSkeleton />
-  if (!hasChosenRegion && loc.pathname !== '/regions') {
-    return <Navigate to="/regions" state={{ from: `${loc.pathname}${loc.search}` }} replace />
+  if (
+    !hasChosenRegion &&
+    loc.pathname !== '/explore-cities' &&
+    loc.pathname !== '/regions'
+  ) {
+    return <Navigate to="/explore-cities" state={{ from: `${loc.pathname}${loc.search}` }} replace />
   }
   return <Outlet />
 }

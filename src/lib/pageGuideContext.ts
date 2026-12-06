@@ -53,6 +53,32 @@ export function getPageGuideInfo(
   const sp = new URLSearchParams(search)
   const regionParam = sp.get('region') || selectedRegion
 
+  if (pathname === '/ai-chat') {
+    return {
+      id: 'ai-chat',
+      title: 'ForRent AI Chat',
+      twiSummary:
+        'Akwaaba ba ForRent AI! Ha na wobɛtumi abisa me biribiara wɔ Twi anaa Borɔfo mu—mɛkyerɛ wo Ghana mantam 16, adan ko a ɛfata wo (Single Room, Chamber and Hall, Self-Contained, anaa Apartment), ne boɔ wɔ GH₵ mu.',
+      englishSummary:
+        'Full-page ForRent AI assistant speaking Ghanaian Twi and English for regions, rooms, apartments, and rental tips.',
+      aiContext:
+        'User is on /ai-chat (full-page ForRent AI Chat). Help them warmly in Ghanaian Twi or English with picking a region, choosing between Single Room, Chamber & Hall, Self-Contained, or Apartments, and navigating ForRent.',
+    }
+  }
+
+  if (pathname === '/explore-cities') {
+    return {
+      id: 'explore-cities',
+      title: 'Explore by City',
+      twiSummary:
+        'Akwaaba ba ForRent Ghana! Ha na wobɛtumi ayi kurow a wopɛ sɛ wohwehwɛ dan wɔ mu—tese Accra, Kumasi, Takoradi, Tamale, anaa Cape Coast—anaa wobɛtumi amia View all 16 regions na woayi Ghana mantam du-nsia no biara.',
+      englishSummary:
+        'Pick a featured Ghanaian city or switch to all 16 regions right after signing in.',
+      aiContext:
+        'User is on /explore-cities (post sign-in city selection page). Guide them in Twi to tap a city card (Accra, Kumasi, Takoradi, Tamale, Cape Coast) or tap View all 16 regions to see every region in Ghana.',
+    }
+  }
+
   if (pathname === '/regions') {
     return {
       id: 'regions',

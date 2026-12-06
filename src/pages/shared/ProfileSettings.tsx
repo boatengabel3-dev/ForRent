@@ -2,7 +2,18 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Bell, Upload, Wallet } from 'lucide-react'
+import {
+  Bell,
+  Building2,
+  ChevronRight,
+  CreditCard,
+  Heart,
+  MapPin,
+  Mic,
+  ShieldCheck,
+  Upload,
+  Wallet,
+} from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { normalizeGhPhone } from '../../lib/format'
@@ -120,47 +131,117 @@ export default function ProfileSettings() {
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('')
 
+  const workspaceLink = isAdmin ? '/admin' : isL ? '/landlord' : '/tenant'
+  const workspaceLabel = isAdmin
+    ? 'Admin Console'
+    : isL
+      ? 'My Listed Properties'
+      : 'Saved Homes'
+
   return (
-    <div className="stack">
-      <div className="card flat row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
-        <div className="row" style={{ gap: '.9rem' }}>
-          {profile.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt="Your profile"
-              width={56}
-              height={56}
-              style={{ borderRadius: 16, objectFit: 'cover' }}
-            />
-          ) : (
-            <div
-              className="logo-mark"
-              style={{ width: 56, height: 56, borderRadius: 16, color: 'var(--gold)', fontWeight: 800, fontSize: '1.15rem' }}
-            >
-              {initials}
-            </div>
-          )}
-          <div>
-            <div className="row" style={{ gap: '.5rem' }}>
-              <strong style={{ fontSize: '1.05rem' }}>{profile.full_name}</strong>
+    <div className="lg-profile-hub">
+      <div className="lg-profile-hero-card">
+        <div className="row" style={{ gap: '1rem', alignItems: 'center' }}>
+          <div className="lg-profile-avatar-ring">
+            {profile.avatar_url ? (
+              <img src={profile.avatar_url} alt={profile.full_name || 'Your profile'} />
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: 16,
+                  background: 'var(--forest)',
+                  color: 'var(--gold)',
+                  fontWeight: 800,
+                  fontSize: '1.35rem',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                {initials}
+              </div>
+            )}
+          </div>
+          <div className="stack" style={{ gap: '.2rem' }}>
+            <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '1.18rem', color: 'var(--ink-heading)' }}>
+                {profile.full_name}
+              </strong>
               <Badge tone="gold">{profile.role}</Badge>
+              {isL && extra.data?.verification_status === 'verified' && (
+                <Badge tone="ok">
+                  <ShieldCheck size={11} /> Verified
+                </Badge>
+              )}
             </div>
             <div className="small muted">{profile.email}</div>
+            {profile.phone && (
+              <div className="small" style={{ color: 'var(--ink-accent)' }}>
+                {profile.phone}
+              </div>
+            )}
           </div>
         </div>
-        <div className="row">
+
+        <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
           <Link to="/payments" className="btn btn-ghost btn-sm">
             <Wallet size={15} /> Payment History
           </Link>
-          <Link to="/notifications" className="btn btn-ghost btn-sm">
-            <Bell size={15} /> Notifications
+          <Link to="/notifications" className="btn btn-gold btn-sm">
+            <Bell size={15} /> Alerts
           </Link>
         </div>
       </div>
 
+      <nav className="lg-account-menu-list" aria-label="Account shortcuts">
+        <Link to={workspaceLink} className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            {isL || isAdmin ? <Building2 size={17} color="#E5BA58" /> : <Heart size={17} color="#E5BA58" />}
+            <span>{workspaceLabel}</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+        <Link to="/payments" className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            <Wallet size={17} color="#E5BA58" />
+            <span>Payment History</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+        <Link to="/notifications" className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            <Bell size={17} color="#E5BA58" />
+            <span>Alerts &amp; Notifications</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+        <Link to="/regions" className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            <MapPin size={17} color="#E5BA58" />
+            <span>Change Region</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+        <Link to="/ai-chat" className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            <Mic size={17} color="#E5BA58" />
+            <span>ForRent AI Guide (Twi &amp; English)</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+        <Link to="/pay" className="lg-account-row">
+          <span className="row" style={{ gap: '.7rem' }}>
+            <CreditCard size={17} color="#E5BA58" />
+            <span>Access Pass</span>
+          </span>
+          <ChevronRight size={16} opacity={0.6} />
+        </Link>
+      </nav>
+
       <div className="grid g2" style={{ alignItems: 'start' }}>
         <form className="card" onSubmit={handleSubmit(save)}>
-          <h3>Account & rental preferences</h3>
+          <h3>Account &amp; rental preferences</h3>
           <div className="field">
             <label htmlFor="p-n">Full name</label>
             <input id="p-n" className="input" {...register('full_name')} />
@@ -224,7 +305,7 @@ export default function ProfileSettings() {
                 </div>
               </>
             ))}
-          <button className="btn btn-primary" disabled={busy}>
+          <button className="btn btn-gold" disabled={busy}>
             {busy ? 'Saving…' : 'Save changes'}
           </button>
         </form>
@@ -249,7 +330,14 @@ export default function ProfileSettings() {
               ) : (
                 <div
                   className="logo-mark"
-                  style={{ width: 72, height: 72, borderRadius: 18, color: 'var(--gold)', fontWeight: 800, fontSize: '1.3rem' }}
+                  style={{
+                    width: 72,
+                    height: 72,
+                    borderRadius: 18,
+                    color: 'var(--gold)',
+                    fontWeight: 800,
+                    fontSize: '1.3rem',
+                  }}
                 >
                   {initials}
                 </div>
@@ -282,7 +370,7 @@ export default function ProfileSettings() {
                 approval.
               </p>
               {extra.data?.verification_status !== 'verified' && (
-                <label className="btn btn-primary btn-sm upload-trigger" style={{ justifySelf: 'start' }}>
+                <label className="btn btn-gold btn-sm upload-trigger" style={{ justifySelf: 'start' }}>
                   <Upload size={15} />
                   <span>Upload ID document</span>
                   <input

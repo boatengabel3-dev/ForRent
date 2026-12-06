@@ -3,41 +3,29 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Search,
-  ShieldCheck,
-  Lock,
+  ArrowRight,
   Eye,
   Flag,
   LifeBuoy,
-  ArrowRight,
-  Mic,
-  Compass,
-  Bell,
-  Wallet,
-  User,
-  MessageSquare,
+  Lock,
   MapPin,
+  ShieldCheck,
 } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
-import { CountUp, Empty, PropertyCardSkeleton, Kente } from '../../components/Common'
-import { GyeNyameSymbol } from '../../components/PaymentBrandMarks'
+import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
-import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
-import { useAccessibility } from '../../context/AccessibilityContext'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import { useRegion } from '../../context/RegionContext'
-import { apiJson } from '../../lib/aiClient'
 import {
   FEATURED_CITIES,
-  PROPERTY_TYPES,
-  REGIONS,
   TENANT_FEE_FALLBACK,
   LANDLORD_FEE_FALLBACK,
-  typeLabel,
 } from '../../lib/constants'
 import { ghs } from '../../lib/format'
-import { useEntitled, useNotifications, useSettings } from '../../lib/hooks'
+import { useEntitled, useSettings } from '../../lib/hooks'
 import { MEDIA, SHOWCASE_PROPERTIES, getCityImage } from '../../lib/media'
+import type { PropertyCardData } from '../../lib/types'
 
 const SELECT_CARD =
   'id,title,property_type,region,city,neighbourhood,monthly_rent,utilities_note,latitude,longitude,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
@@ -48,19 +36,24 @@ const item = {
   show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
 }
 
+const HERO_PILLS = [
+  { id: 'all', label: 'All Homes', type: '' },
+  { id: 'verified', label: 'Verified', type: '' },
+  { id: 'single_room', label: 'Single Room', type: 'single_room' },
+  { id: 'chamber_hall_self_contained', label: 'Chamber & Hall', type: 'chamber_hall_self_contained' },
+  { id: 'one_bedroom', label: '1-Bed', type: 'one_bedroom' },
+  { id: 'two_bedroom', label: '2-Bed', type: 'two_bedroom' },
+  { id: 'detached_house', label: 'House', type: 'detached_house' },
+  { id: 'hostel', label: 'Hostel', type: 'hostel' },
+]
+
 export default function Home() {
   const nav = useNavigate()
-  const { language } = useAccessibility()
-  const { selectedRegion, selectRegion } = useRegion()
+  const { selectedRegion } = useRegion()
   const { entitled } = useEntitled()
-  const [f, setF] = useState({ region: '', city: '', type: '', max: '' })
-  const [voiceText, setVoiceText] = useState('')
-  const [voiceBusy, setVoiceBusy] = useState(false)
-  const [voiceErr, setVoiceErr] = useState('')
-  const [extracted, setExtracted] = useState<Record<string, any> | null>(null)
+  const [activePill, setActivePill] = useState('all')
+  const [bookingProp, setBookingProp] = useState<PropertyCardData | null>(null)
   const settings = useSettings()
-  const notifs = useNotifications()
-  const unreadNotifs = (notifs.data ?? []).filter((n: any) => !n.is_read).length
   const tFee = Number(settings.data?.tenant_fee_pesewas ?? TENANT_FEE_FALLBACK)
   const lFee = Number(settings.data?.landlord_fee_pesewas ?? LANDLORD_FEE_FALLBACK)
 
@@ -119,44 +112,15 @@ export default function Home() {
   const countFor = (c: string) =>
     counts.data?.find((x) => x.city.toLowerCase() === c.toLowerCase())?.count ?? 0
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
+  const goFilterPill = (pill: (typeof HERO_PILLS)[number]) => {
+    setActivePill(pill.id)
     const p = new URLSearchParams()
-    const regionVal = f.region || selectedRegion
-    if (regionVal) p.set('region', regionVal)
-    if (f.city) p.set('city', f.city)
-    if (f.type) p.set('type', f.type)
-    if (f.max) p.set('max', f.max)
-    nav(`/explore?${p}`)
-  }
-
-  const runVoiceSearch = async (queryText = voiceText) => {
-    const q = queryText.trim()
-    if (!q) return
-    setVoiceBusy(true)
-    setVoiceErr('')
-    try {
-      const res = await apiJson('/api/ai/voice-search', { body: { query: q, language } })
-      setExtracted(res.filters || {})
-    } catch (e: any) {
-      setVoiceErr(e?.message || 'Could not understand your search right now. Use the filters above.')
-    } finally {
-      setVoiceBusy(false)
-    }
-  }
-
-  const applyExtracted = () => {
-    if (!extracted) return
-    const p = new URLSearchParams()
-    if (extracted.city) p.set('city', String(extracted.city))
-    if (extracted.region) p.set('region', String(extracted.region))
-    if (extracted.neighbourhood) p.set('area', String(extracted.neighbourhood))
-    if (extracted.landmarkQuery) p.set('landmark', String(extracted.landmarkQuery))
-    if (extracted.property_type) p.set('type', String(extracted.property_type))
-    if (extracted.beds) p.set('beds', String(extracted.beds))
-    if (extracted.max) p.set('max', String(extracted.max))
-    if (extracted.min) p.set('min', String(extracted.min))
-    nav(`/explore?${p.toString()}`)
+    if (selectedRegion) p.set('region', selectedRegion)
+    if (pill.id === 'verified') p.set('verified', '1')
+    else if (pill.type) p.set('type', pill.type)
+    else if (!selectedRegion) p.set('all', '1')
+    const qs = p.toString()
+    nav(qs ? `/explore?${qs}` : '/explore')
   }
 
   const S = stats.data
@@ -171,112 +135,83 @@ export default function Home() {
           alt="Modern residential apartments and courtyard in East Legon, Accra"
           referrerPolicy="no-referrer"
         />
-        <div className="hero-gye-seal" aria-hidden="true">
-          <GyeNyameSymbol className="hero-gye-mark" />
-        </div>
         <motion.div
           className="container hero-inner"
           variants={container}
           initial="hidden"
           animate="show"
         >
-          <motion.h1 variants={item}>Your Next Home Is Closer Than You Think.</motion.h1>
+          <motion.h1 variants={item}>Find Your Home in Ghana</motion.h1>
           <motion.p variants={item} className="lead">
-            Discover reviewed rental homes across all 16 regions of Ghana. Connect directly with
-            verified property owners with transparent GH₵ fees.
+            Discover reviewed rental homes across all 16 regions with transparent GH₵ fees.
           </motion.p>
 
-          <motion.div variants={item} className="row">
-            <Link
-              to={selectedRegion ? `/explore?region=${encodeURIComponent(selectedRegion)}` : '/explore'}
-              className="btn btn-gold"
-            >
-              {selectedRegion ? `Explore ${selectedRegion}` : 'Explore Properties'}
-            </Link>
-            <Link
-              to="/signup?role=landlord"
-              className="btn btn-ghost"
-              style={{ color: '#fff', borderColor: 'rgba(255,255,255,.45)' }}
-            >
-              List Your Property
-            </Link>
+          {/* Horizontal Single-Line Filter Pills */}
+          <motion.div variants={item} className="filter-pills-row" role="tablist" aria-label="Quick property types">
+            {HERO_PILLS.map((pill) => {
+              const active = activePill === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`filter-pill${active ? ' active' : ''}`}
+                  onClick={() => goFilterPill(pill)}
+                >
+                  {pill.id === 'verified' && <ShieldCheck size={14} color="#8EF0BE" />}
+                  {pill.label}
+                </button>
+              )
+            })}
           </motion.div>
 
-          <motion.form
-            variants={item}
-            className="search-panel glass"
-            onSubmit={submit}
-            aria-label="Search properties"
-          >
-            <div>
-              <label htmlFor="h-region">Region</label>
-              <select
-                id="h-region"
-                className="input"
-                value={f.region || selectedRegion}
-                onChange={(e) => setF({ ...f, region: e.target.value })}
+          {/* Interactive Map Preview */}
+          <motion.div variants={item} className="lg-search-wrap">
+
+            {/* Dark-Emerald & Gold-Artery Interactive Map Preview Card */}
+            <Link
+              to={
+                selectedRegion
+                  ? `/explore?view=map&region=${encodeURIComponent(selectedRegion)}`
+                  : '/explore?view=map'
+              }
+              className="lg-map-preview-card"
+            >
+              <svg
+                className="lg-map-preview-svg"
+                viewBox="0 0 740 190"
+                preserveAspectRatio="xMidYMid slice"
+                aria-hidden="true"
               >
-                <option value="">All 16 Regions</option>
-                {REGIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="h-city">City or town</label>
-              <select
-                id="h-city"
-                className="input"
-                value={f.city}
-                onChange={(e) => setF({ ...f, city: e.target.value })}
-              >
-                <option value="">Any city</option>
-                {FEATURED_CITIES.map((c) => (
-                  <option key={c.city} value={c.city}>
-                    {c.city}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="h-type">Property type</label>
-              <select
-                id="h-type"
-                className="input"
-                value={f.type}
-                onChange={(e) => setF({ ...f, type: e.target.value })}
-              >
-                <option value="">Any type</option>
-                {PROPERTY_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="h-max">Max budget (GH₵)</label>
-              <select
-                id="h-max"
-                className="input"
-                value={f.max}
-                onChange={(e) => setF({ ...f, max: e.target.value })}
-              >
-                <option value="">Any budget</option>
-                {[300, 500, 1000, 2000, 3500, 5000].map((n) => (
-                  <option key={n} value={n}>
-                    Up to GH₵{n.toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button className="btn btn-primary" type="submit">
-              <Search size={18} />
-              Search
-            </button>
-          </motion.form>
+                <defs>
+                  <radialGradient id="heroMapGlow" cx="55%" cy="48%" r="55%">
+                    <stop offset="0%" stopColor="rgba(229,186,88,0.18)" />
+                    <stop offset="100%" stopColor="rgba(9,23,18,0.9)" />
+                  </radialGradient>
+                </defs>
+                <rect width="740" height="190" fill="url(#heroMapGlow)" />
+                <path d="M-20 155 Q 240 120, 480 148 T 760 122 L 760 195 L -20 195 Z" fill="rgba(195,148,55,0.2)" />
+                <path d="M40 25 C 210 75, 420 95, 700 40" fill="none" stroke="rgba(229,186,88,0.48)" strokeWidth="2.2" />
+                <path d="M120 175 C 250 115, 430 65, 650 15" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.8" />
+                <path d="M295 8 C 320 75, 345 128, 365 182" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.4" />
+                <circle cx="485" cy="64" r="6" fill="#E5BA58" style={{ animation: 'pinPulse 2.6s ease-in-out infinite' }} />
+                <circle cx="485" cy="64" r="14" fill="rgba(229,186,88,0.24)" />
+                <circle cx="322" cy="96" r="5" fill="#F6E299" style={{ animation: 'pinPulse 3s ease-in-out infinite' }} />
+                <circle cx="602" cy="88" r="5.5" fill="#E5BA58" />
+              </svg>
+
+              <div className="lg-map-preview-head">
+                <strong>Interactive Ghana Map</strong>
+                <span>Explore homes by location{selectedRegion ? ` · ${selectedRegion}` : ''}</span>
+              </div>
+
+              <span className="btn btn-primary btn-sm lg-map-preview-cta">
+                <MapPin size={14} color="#E5BA58" />
+                Explore Map
+              </span>
+            </Link>
+          </motion.div>
 
           {S && (
             <motion.div variants={item} className="stats" aria-label="Platform statistics">
@@ -301,57 +236,8 @@ export default function Home() {
       </section>
       <Kente thick />
 
-      {/* Streamlined Workspace Quick Dock */}
-      <section className="container home-quick-wrap" aria-label="Workspace shortcuts">
-        <div className="home-quick-hub">
-          {[
-            {
-              to: '/explore',
-              Icon: Compass,
-              title: 'Explore',
-              desc: selectedRegion ? `Homes in ${selectedRegion}` : 'All 16 regions',
-            },
-            {
-              to: '/contact',
-              Icon: MessageSquare,
-              title: 'Contact',
-              desc: 'Ghana support desk',
-            },
-            {
-              to: '/notifications',
-              Icon: Bell,
-              title: unreadNotifs > 0 ? `Notifications (${unreadNotifs})` : 'Notifications',
-              desc: 'Alerts & replies',
-            },
-            {
-              to: '/payments',
-              Icon: Wallet,
-              title: 'Payment History',
-              desc: 'Receipts & Access Pass',
-            },
-            {
-              to: '/settings',
-              Icon: User,
-              title: 'Profile Settings',
-              desc: 'Details, photo & ID',
-            },
-          ].map(({ to, Icon, title, desc }) => (
-            <Link key={to} to={to} className="home-quick-tile">
-              <span className="home-quick-icon" aria-hidden="true">
-                <Icon size={18} />
-              </span>
-              <span className="home-quick-copy">
-                <strong>{title}</strong>
-                <span>{desc}</span>
-              </span>
-              <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Personalized Location Availability Section */}
-      {selectedRegion && (
+      {/* Personalized Location Availability Section (shown only when homes exist) */}
+      {selectedRegion && (regionalHomes.isLoading || (regionalHomes.data?.length ?? 0) > 0) && (
         <section className="section container" style={{ paddingTop: '2.25rem', paddingBottom: '1rem' }}>
           <div className="row between" style={{ marginBottom: '1.35rem', gap: '1rem' }}>
             <div>
@@ -367,7 +253,7 @@ export default function Home() {
               </Link>
               <Link
                 to={`/explore?region=${encodeURIComponent(selectedRegion)}`}
-                className="btn btn-primary btn-sm"
+                className="btn btn-gold btn-sm"
               >
                 See all in {selectedRegion}
                 <ArrowRight size={15} />
@@ -377,122 +263,17 @@ export default function Home() {
 
           {regionalHomes.isLoading ? (
             <PropertyCardSkeleton count={3} />
-          ) : (regionalHomes.data?.length ?? 0) > 0 ? (
+          ) : (
             <Stagger3DGrid gridKey={`home-region-${selectedRegion}`}>
               {regionalHomes.data!.map((p: any) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} />
+                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
-          ) : (
-            <div className="card flat">
-              <Empty title={`No active listings in ${selectedRegion} yet`}>
-                <p>
-                  Landlords haven&apos;t published an active home in {selectedRegion} right now. You
-                  can switch to another region or explore homes across all 16 regions below.
-                </p>
-                <div className="row" style={{ justifyContent: 'center' }}>
-                  <Link to="/regions" className="btn btn-primary btn-sm">
-                    Choose another region
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => selectRegion('')}
-                  >
-                    Show all 16 regions
-                  </button>
-                </div>
-              </Empty>
-            </div>
           )}
         </section>
       )}
-
-      {/* Voice Search Command Bar */}
-      <section className="section container" style={{ paddingTop: '1.5rem', paddingBottom: '1rem' }}>
-        <div className="voice-search-bar">
-          <div>
-            <strong
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '.45rem',
-                fontSize: '1.05rem',
-                color: 'var(--ink-heading)',
-              }}
-            >
-              <Mic size={18} color="var(--gold-2)" />
-              Find a Home by Voice
-            </strong>
-            <p className="small muted" style={{ margin: '.15rem 0 0' }}>
-              Speak or type naturally in English or Ghanaian phrasing (e.g. &ldquo;2-bedroom apartment in East Legon under 2,500 cedis&rdquo;).
-            </p>
-          </div>
-
-          <div className="voice-search-input-row">
-            <input
-              className="input"
-              placeholder="Say or type: Chamber and hall in Adenta under 1,200 cedis..."
-              aria-label="Natural language property search"
-              value={voiceText}
-              onChange={(e) => setVoiceText(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={voiceBusy || !voiceText.trim()}
-              onClick={() => void runVoiceSearch(voiceText)}
-            >
-              <Search size={15} /> {voiceBusy ? 'Finding…' : 'Understand search'}
-            </button>
-          </div>
-
-          <AudioTranscribeControl
-            label="Speak search request"
-            onTranscript={(txt) => {
-              setVoiceText(txt)
-              void runVoiceSearch(txt)
-            }}
-          />
-
-          {voiceErr && <div className="alert bad">{voiceErr}</div>}
-
-          {extracted && (
-            <div className="alert ok stack" style={{ gap: '.5rem' }}>
-              <div className="row between">
-                <strong>Review filters before searching</strong>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExtracted(null)}>
-                  Clear
-                </button>
-              </div>
-              {extracted.explanation && <span className="small">{extracted.explanation}</span>}
-              <div className="chips">
-                {extracted.city && <span className="chip">City: {extracted.city}</span>}
-                {extracted.region && <span className="chip">Region: {extracted.region}</span>}
-                {extracted.neighbourhood && <span className="chip">Area: {extracted.neighbourhood}</span>}
-                {extracted.landmarkQuery && <span className="chip">Near: {extracted.landmarkQuery}</span>}
-                {extracted.property_type && (
-                  <span className="chip">Type: {typeLabel(extracted.property_type)}</span>
-                )}
-                {extracted.beds ? <span className="chip">{extracted.beds}+ beds</span> : null}
-                {extracted.max ? (
-                  <span className="chip">Max GH₵{Number(extracted.max).toLocaleString()}</span>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className="btn btn-gold btn-sm"
-                style={{ justifySelf: 'start' }}
-                onClick={applyExtracted}
-              >
-                Confirm &amp; view matching homes
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
 
       {/* Featured Properties Across Ghana */}
       <section className="section container" style={{ paddingTop: '2rem' }}>
@@ -515,7 +296,7 @@ export default function Home() {
             <Stagger3DGrid gridKey="home-feed-cards">
               {featuredList.map((p) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} />
+                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
@@ -524,7 +305,7 @@ export default function Home() {
       </section>
 
       {/* Cities Section */}
-      <section className="section" style={{ background: 'var(--cream)' }}>
+      <section className="section" style={{ background: 'var(--bg-subtle)' }}>
         <div className="container">
           <div className="row between" style={{ marginBottom: '1.25rem', gap: '1rem' }}>
             <div>
@@ -613,7 +394,7 @@ export default function Home() {
       </section>
 
       {/* Safety & Trust */}
-      <section className="section" style={{ background: 'var(--forest)', color: '#F8F5ED' }}>
+      <section className="section" style={{ background: 'linear-gradient(180deg, rgba(16, 40, 32, 0.92), #08130F)', color: '#F8F5ED' }}>
         <div className="container">
           <h2 style={{ color: '#fff' }}>What we do to keep renting safer</h2>
           <div className="grid g3" style={{ marginTop: '1.5rem' }}>
@@ -649,11 +430,11 @@ export default function Home() {
                 className="card"
                 style={{
                   background: 'rgba(255,255,255,.06)',
-                  border: '1px solid rgba(255,255,255,.12)',
+                  border: '1px solid rgba(255,255,255,.14)',
                   color: '#fff',
                 }}
               >
-                <Icon color="#D4A84F" />
+                <Icon color="#E5BA58" />
                 <h3 style={{ color: '#fff', marginTop: '.6rem' }}>{t}</h3>
                 <p style={{ color: 'rgba(248,245,237,.82)', margin: 0 }}>{d}</p>
               </div>
@@ -661,6 +442,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <ViewingBookingSheet
+        property={bookingProp}
+        open={Boolean(bookingProp)}
+        onClose={() => setBookingProp(null)}
+      />
     </>
   )
 }

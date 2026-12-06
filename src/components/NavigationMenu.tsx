@@ -178,14 +178,17 @@ export function NavigationMenu() {
   const savedDest = profile?.role === 'landlord' ? '/landlord/properties' : '/tenant/saved'
   const savedLabel = profile?.role === 'landlord' ? 'Listings' : 'Saved'
 
-  const exploreActive = !aiChatOpen && (isTabActive('/home', true) || isTabActive('/explore'))
-  const savedActive = !aiChatOpen && isTabActive(savedDest)
-  const alertsActive = !aiChatOpen && isTabActive('/notifications')
-  const profileActive = !aiChatOpen && (isTabActive('/settings') || isTabActive('/payments') || isTabActive('/regions'))
+  const aiChatActive = aiChatOpen || isTabActive('/ai-chat')
+  const exploreActive = !aiChatActive && (isTabActive('/home', true) || isTabActive('/explore'))
+  const savedActive = !aiChatActive && isTabActive(savedDest)
+  const alertsActive = !aiChatActive && isTabActive('/notifications')
+  const profileActive = !aiChatActive && (isTabActive('/settings') || isTabActive('/payments') || isTabActive('/regions'))
+
+  const overHero = loc.pathname === '/home' && !scrolled
 
   return (
     <>
-      <header className={`navbar${scrolled ? ' scrolled' : ''}`}>
+      <header className={`navbar${scrolled ? ' scrolled' : ''}${overHero ? ' on-hero' : ''}`}>
         <div className="navbar-accent" aria-hidden />
         <div className="navbar-inner">
           <Logo to={profile ? '/home' : '/'} />
@@ -240,6 +243,15 @@ export function NavigationMenu() {
                     Admin
                   </Link>
                 )}
+
+                <Link
+                  to="/ai-chat"
+                  className={`nav-icon-btn${aiChatActive ? ' active' : ''}`}
+                  aria-label="ForRent AI Chat"
+                  title="ForRent AI Chat (Twi & English)"
+                >
+                  <Lightbulb size={18} />
+                </Link>
 
                 <Link
                   to="/notifications"
@@ -316,18 +328,15 @@ export function NavigationMenu() {
                           <MapPin size={16} />
                           <span>Region: {selectedRegion || 'All of Ghana'}</span>
                         </Link>
-                        <button
-                          type="button"
+                        <Link
+                          to="/ai-chat"
                           className="nav-account-item"
                           role="menuitem"
-                          onClick={() => {
-                            setAccountOpen(false)
-                            window.dispatchEvent(new CustomEvent('forrent:open-twi-guide'))
-                          }}
+                          onClick={() => setAccountOpen(false)}
                         >
                           <Mic size={16} />
                           <span>ForRent AI · Twi Guide</span>
-                        </button>
+                        </Link>
                         {profile.role !== 'admin' && (
                           <Link to="/pay" className="nav-account-item" role="menuitem">
                             <ClipboardCheck size={16} />
@@ -466,20 +475,17 @@ export function NavigationMenu() {
                     </span>
                     <span className="small muted">Change</span>
                   </Link>
-                  <button
-                    type="button"
+                  <Link
+                    to="/ai-chat"
                     className="nav-mobile-link"
-                    onClick={() => {
-                      setDrawerOpen(false)
-                      window.dispatchEvent(new CustomEvent('forrent:open-twi-guide'))
-                    }}
+                    onClick={() => setDrawerOpen(false)}
                   >
                     <span className="row" style={{ gap: '.6rem' }}>
                       <Mic size={17} />
                       <span>ForRent AI (Hello ForRent)</span>
                     </span>
                     <ChevronRight size={16} opacity={0.5} />
-                  </button>
+                  </Link>
 
                   {profile.role === 'admin' && isAdminConsoleAccessible() && (
                     <Link
@@ -595,17 +601,16 @@ export function NavigationMenu() {
             {savedActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 
-          <button
-            type="button"
-            className={`mbn-item mbn-btn${aiChatOpen ? ' active' : ''}`}
-            onClick={() => window.dispatchEvent(new CustomEvent('forrent:open-twi-guide'))}
-            aria-label="Open ForRent AI Twi Voice Guide"
+          <NavLink
+            to="/ai-chat"
+            className={`mbn-item${aiChatActive ? ' active' : ''}`}
+            aria-label="Open ForRent AI Chat"
           >
-            {aiChatOpen && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Lightbulb size={20} strokeWidth={aiChatOpen ? 2.3 : 1.85} />
+            {aiChatActive && <span className="mbn-active-glow" aria-hidden="true" />}
+            <Lightbulb size={20} strokeWidth={aiChatActive ? 2.3 : 1.85} />
             <span>AI Chat</span>
-            {aiChatOpen && <span className="mbn-active-dot" aria-hidden="true" />}
-          </button>
+            {aiChatActive && <span className="mbn-active-dot" aria-hidden="true" />}
+          </NavLink>
 
           <NavLink
             to="/notifications"

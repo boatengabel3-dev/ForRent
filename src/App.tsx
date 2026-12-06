@@ -13,12 +13,15 @@ import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { MapsQuotaBanner } from './components/MapsQuotaBanner'
 import { TwiVoiceGuide } from './components/TwiVoiceGuide'
+import { WaterGlassTouchEffect } from './components/WaterGlassTouchEffect'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
 
 const L = (f: () => Promise<any>) => lazy(f)
 const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
+const AiChat = L(() => import('./pages/public/AiChat'))
+const ExploreCities = L(() => import('./pages/public/ExploreCities'))
 const Regions = L(() => import('./pages/public/Regions'))
 const Explore = L(() => import('./pages/public/Explore'))
 const PropertyDetails = L(() => import('./pages/public/PropertyDetails'))
@@ -199,7 +202,9 @@ export default function App() {
 
           {/* Full Website (Account + Paid Access Pass Required) */}
           <Route element={<RequireAccess />}>
+            <Route path="ai-chat" element={<AiChat />} />
             <Route element={<PublicLayout />}>
+              <Route path="explore-cities" element={<ExploreCities />} />
               <Route path="regions" element={<Regions />} />
               <Route path="home" element={<Home />} />
               <Route path="explore" element={<Explore />} />
@@ -264,6 +269,7 @@ export default function App() {
         </Suspense>
       </RouteErrorBoundary>
       <TwiVoiceGuide />
+      <WaterGlassTouchEffect />
     </>
   )
 }

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowLeft,
   BookOpen,
   Building2,
   Lightbulb,
+  MapPin,
   Mic,
   MicOff,
   Radio,
   Send,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
@@ -24,6 +25,7 @@ import {
   ROOM_TYPES_TWI_GUIDE,
   extractHelloForRentCommand,
   getPageGuideInfo,
+  type PageGuideInfo,
 } from '../lib/pageGuideContext'
 
 interface TranscriptEntry {
@@ -36,7 +38,9 @@ interface TranscriptEntry {
 const ALLOWED_GUIDE_PATHS = new Set([
   '/home',
   '/explore',
+  '/explore-cities',
   '/regions',
+  '/ai-chat',
   '/tenant/saved',
   '/payments',
   '/notifications',
@@ -48,6 +52,12 @@ const ALLOWED_GUIDE_PATHS = new Set([
   '/login',
   '/signup',
 ])
+
+const QUICK_PROMPTS = [
+  'Explain Chamber & Hall vs Self-Contained in Accra',
+  'What about apartments in East Legon?',
+  'Safety tips before paying MoMo in Ghana',
+]
 
 function getSpeechRecognitionCtor(): (new () => any) | null {
   if (typeof window === 'undefined') return null
@@ -91,10 +101,28 @@ export function TwiVoiceGuide() {
   const { profile } = useAuth()
   const { selectedRegion, selectRegion } = useRegion()
 
+  const isRouteOpen = loc.pathname === '/ai-chat'
+
   const pageInfo = useMemo(
     () => getPageGuideInfo(loc.pathname, loc.search, selectedRegion),
     [loc.pathname, loc.search, selectedRegion]
   )
+
+  const [lastNonChatPage, setLastNonChatPage] = useState<PageGuideInfo>(() =>
+    getPageGuideInfo(
+      loc.pathname === '/ai-chat' ? '/home' : loc.pathname,
+      loc.pathname === '/ai-chat' ? '' : loc.search,
+      selectedRegion
+    )
+  )
+
+  useEffect(() => {
+    if (loc.pathname !== '/ai-chat') {
+      setLastNonChatPage(getPageGuideInfo(loc.pathname, loc.search, selectedRegion))
+    }
+  }, [loc.pathname, loc.search, selectedRegion])
+
+  const guideTargetInfo = isRouteOpen ? lastNonChatPage : pageInfo
 
   const speechRecSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), [])
   const liveSupported = useMemo(() => isLiveAudioSupported(), [])
@@ -119,9 +147,12 @@ export function TwiVoiceGuide() {
   const wsReadyRef = useRef(false)
   const lastNavKeyRef = useRef(`${loc.pathname}${loc.search}`)
   const lastWakeAtRef = useRef(0)
+  const threadEndRef = useRef<HTMLDivElement | null>(null)
 
   wakeEnabledRef.current = wakeEnabled
   liveStatusRef.current = liveStatus
+
+  const isVisible = isRouteOpen || panelOpen
 
   const addEntry = useCallback((role: TranscriptEntry['role'], text: string, showCards?: boolean) => {
     const clean = text.trim()
@@ -138,9 +169,23 @@ export function TwiVoiceGuide() {
           showCards,
         },
       ]
-      return next.slice(-12)
+      return next.slice(-24)
     })
   }, [])
+
+  useEffect(() => {
+    if (!isVisible) return
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [entries.length, isVisible])
+
+  useEffect(() => {
+    if (!isVisible) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [isVisible])
 
   const stopBrowserSpeech = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -205,12 +250,27 @@ export function TwiVoiceGuide() {
     setMuted(false)
   }, [])
 
+  const closeFullPageChat = useCallback(() => {
+    setPanelOpen(false)
+    window.dispatchEvent(new CustomEvent('forrent:close-twi-guide'))
+    if (loc.pathname === '/ai-chat') {
+      if (window.history.length > 1) {
+        nav(-1)
+      } else {
+        nav('/home', { replace: true })
+      }
+    }
+  }, [loc.pathname, nav])
+
   const handleToolCall = useCallback(
     (name: string, args: Record<string, any>) => {
       if (name === 'navigate_to_page' && typeof args?.path === 'string') {
         const rawPath = args.path.trim()
         const basePath = rawPath.split('?')[0]
         if (ALLOWED_GUIDE_PATHS.has(basePath)) {
+          if (basePath !== '/ai-chat') {
+            setPanelOpen(false)
+          }
           nav(rawPath)
           addEntry('system', `Yɛkɔ ${basePath}`)
         }
@@ -229,6 +289,7 @@ export function TwiVoiceGuide() {
             if (typeof args.city === 'string' && args.city.trim()) {
               sp.set('city', args.city.trim())
             }
+            setPanelOpen(false)
             nav(`/explore?${sp.toString()}`)
           }
         }
@@ -258,6 +319,7 @@ export function TwiVoiceGuide() {
         }
         if (args.beds) sp.set('beds', String(args.beds))
         if (args.max) sp.set('max', String(args.max))
+        setPanelOpen(false)
         nav(`/explore?${sp.toString()}`)
       }
     },
@@ -280,7 +342,7 @@ export function TwiVoiceGuide() {
       stopLiveSession()
 
       if (!liveSupported) {
-        speakBrowserTwi(fallbackText || pageInfo.twiSummary)
+        speakBrowserTwi(fallbackText || guideTargetInfo.twiSummary)
         return
       }
 
@@ -301,7 +363,7 @@ export function TwiVoiceGuide() {
           mode: 'guide',
           lang: 'tw',
           role: profile?.role || 'guest',
-          context: pageInfo.aiContext,
+          context: guideTargetInfo.aiContext,
         })
 
         const ws = new WebSocket(wsUrl)
@@ -364,7 +426,7 @@ export function TwiVoiceGuide() {
               const message = String(msg.message || 'Voice guide error.')
               if (!openedOnce) {
                 stopLiveSession()
-                speakBrowserTwi(fallbackText || pageInfo.twiSummary)
+                speakBrowserTwi(fallbackText || guideTargetInfo.twiSummary)
               } else {
                 setErrorMsg(message)
               }
@@ -377,7 +439,7 @@ export function TwiVoiceGuide() {
         ws.onerror = () => {
           if (!openedOnce) {
             stopLiveSession()
-            speakBrowserTwi(fallbackText || pageInfo.twiSummary)
+            speakBrowserTwi(fallbackText || guideTargetInfo.twiSummary)
           }
         }
 
@@ -394,15 +456,15 @@ export function TwiVoiceGuide() {
         }
       } catch {
         stopLiveSession()
-        speakBrowserTwi(fallbackText || pageInfo.twiSummary)
+        speakBrowserTwi(fallbackText || guideTargetInfo.twiSummary)
       }
     },
     [
       addEntry,
+      guideTargetInfo.aiContext,
+      guideTargetInfo.twiSummary,
       handleToolCall,
       liveSupported,
-      pageInfo.aiContext,
-      pageInfo.twiSummary,
       profile?.role,
       speakBrowserTwi,
       stopBrowserSpeech,
@@ -424,12 +486,12 @@ export function TwiVoiceGuide() {
       addEntry('user', command ? `Hello ForRent — ${command}` : 'Hello ForRent')
 
       const prompt = command
-        ? `User said "Hello ForRent" and asked: "${command}". Reply warmly in Ghanaian Twi, help with their request on the "${pageInfo.title}" page (${pageInfo.aiContext}), and explain room/apartment options if relevant.`
-        : `User just greeted you with "Hello ForRent" while viewing "${pageInfo.title}". Greet them warmly in Twi ("Akwaaba! Me din de ForRent Twi Guide") and clearly describe what this page does and how to pick a room or apartment: ${pageInfo.aiContext}`
+        ? `User said "Hello ForRent" and asked: "${command}". Reply warmly in Ghanaian Twi, help with their request on the "${guideTargetInfo.title}" page (${guideTargetInfo.aiContext}), and explain room/apartment options if relevant.`
+        : `User just greeted you with "Hello ForRent" while viewing "${guideTargetInfo.title}". Greet them warmly in Twi ("Akwaaba! Me din de ForRent Twi Guide") and clearly describe what this page does and how to pick a room or apartment: ${guideTargetInfo.aiContext}`
 
-      void startLiveSession(prompt, pageInfo.twiSummary)
+      void startLiveSession(prompt, guideTargetInfo.twiSummary)
     },
-    [addEntry, pageInfo.aiContext, pageInfo.title, pageInfo.twiSummary, startLiveSession]
+    [addEntry, guideTargetInfo.aiContext, guideTargetInfo.title, guideTargetInfo.twiSummary, startLiveSession]
   )
 
   useEffect(() => {
@@ -511,6 +573,8 @@ export function TwiVoiceGuide() {
     const routeChanged = navKey !== lastNavKeyRef.current
     lastNavKeyRef.current = navKey
 
+    if (loc.pathname === '/ai-chat') return
+
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && wsReadyRef.current) {
       wsRef.current.send(
         JSON.stringify({
@@ -534,6 +598,17 @@ export function TwiVoiceGuide() {
   }, [])
 
   useEffect(() => {
+    if (!isVisible) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeFullPageChat()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [closeFullPageChat, isVisible])
+
+  useEffect(() => {
     return () => {
       stopWakeRecognizer()
       stopLiveSession()
@@ -541,23 +616,16 @@ export function TwiVoiceGuide() {
     }
   }, [stopBrowserSpeech, stopLiveSession, stopWakeRecognizer])
 
-  const closePanel = () => {
-    setPanelOpen(false)
-    window.dispatchEvent(new CustomEvent('forrent:close-twi-guide'))
-  }
-
   const triggerDescribePage = () => {
-    setPanelOpen(true)
-    const prompt = `Describe the current page ("${pageInfo.title}") warmly in Ghanaian Twi for the user, including how to use it and any room or apartment details: ${pageInfo.aiContext}`
+    const prompt = `Describe the current page ("${guideTargetInfo.title}") warmly in Ghanaian Twi for the user, including how to use it and any room or apartment details: ${guideTargetInfo.aiContext}`
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && wsReadyRef.current) {
       wsRef.current.send(JSON.stringify({ type: 'describe_page', prompt }))
     } else {
-      void startLiveSession(prompt, pageInfo.twiSummary)
+      void startLiveSession(prompt, guideTargetInfo.twiSummary)
     }
   }
 
   const triggerRoomGuide = () => {
-    setPanelOpen(true)
     const prompt = `Teach the user carefully in Ghanaian Twi about selecting the right room or apartment on ForRent: ${ROOM_TYPES_TWI_GUIDE}`
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && wsReadyRef.current) {
       wsRef.current.send(JSON.stringify({ type: 'describe_page', prompt }))
@@ -589,7 +657,15 @@ export function TwiVoiceGuide() {
         `Mate! Wo mantam yɛ ${regionMatch.region}. Yɛrebue adan a ɛwɔ ${regionMatch.region} ama wo.`,
         true
       )
+      setPanelOpen(false)
       nav(`/explore?region=${encodeURIComponent(regionMatch.region)}`)
+      return
+    }
+
+    if (/momo|scam|safe|pay|advance|inspect|deposit/i.test(clean)) {
+      speakBrowserTwi(
+        'Kae sɛ: nkɔtua MoMo anaa advance sika biara mma obiara kɔsi sɛ wobɛkɔ akɔhwɛ dan no ankasa wɔ w’ani so, na wɔanya efie wura no adansedie krataa ansa!'
+      )
       return
     }
 
@@ -598,7 +674,7 @@ export function TwiVoiceGuide() {
       return
     }
 
-    speakBrowserTwi(pageInfo.twiSummary)
+    speakBrowserTwi(guideTargetInfo.twiSummary)
   }
 
   const handleTextSubmit = (e: React.FormEvent) => {
@@ -615,100 +691,132 @@ export function TwiVoiceGuide() {
     micRef.current?.setMuted(next)
   }
 
-  if (!panelOpen) return null
+  if (!isVisible) return null
 
   const statusText =
     liveStatus !== 'idle'
-      ? liveStatus
+      ? `Voice ${liveStatus}`
       : wakeState === 'listening'
         ? 'Listening for "Hello ForRent"'
-        : pageInfo.title
+        : guideTargetInfo.title
 
-  const miniCards = SHOWCASE_PROPERTIES.slice(0, 3)
+  const miniCards = SHOWCASE_PROPERTIES.slice(0, 4)
 
   return (
-    <div className="twi-guide-dock" aria-live="polite">
-      <section className="twi-guide-panel" aria-label="ForRent AI Twi Voice Guide">
-        <header className="twi-guide-head">
-          <div className="twi-guide-head-center">
-            <span className="twi-guide-kicker">AI Assistant · {statusText}</span>
-            <h3>ForRent AI</h3>
-            <p className="twi-guide-summary">Your personal rental guide (Twi &amp; English)</p>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={closePanel}
-            aria-label="Close ForRent AI"
-          >
-            <X size={16} />
-          </button>
-        </header>
-
-        <div className="twi-guide-toggles">
-          {speechRecSupported && (
+    <div
+      className="twi-fullpage"
+      role="dialog"
+      aria-modal="true"
+      aria-label="ForRent AI Full Page Chat"
+      aria-live="polite"
+    >
+      <header className="twi-fp-header">
+        <div className="twi-fp-header-inner">
+          <div className="twi-fp-brand">
             <button
               type="button"
-              className={`twi-toggle-btn${wakeEnabled ? ' on' : ''}`}
-              aria-pressed={wakeEnabled}
-              onClick={() => {
-                setErrorMsg('')
-                setWakeEnabled((v) => !v)
-              }}
+              className="icon-btn twi-fp-back"
+              onClick={closeFullPageChat}
+              aria-label="Back to website"
+              title="Back"
             >
-              <Radio size={13} />
-              <span>&ldquo;Hello ForRent&rdquo;: {wakeEnabled ? 'ON' : 'OFF'}</span>
+              <ArrowLeft size={18} />
             </button>
+            <div className="twi-fp-title-wrap">
+              <div className="twi-fp-title-row">
+                <h1>ForRent AI</h1>
+              </div>
+              <p className="twi-fp-sub">
+                <span>Twi &amp; English Guide</span>
+                <span aria-hidden="true">·</span>
+                <span>{statusText}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="twi-fp-controls">
+            {speechRecSupported && (
+              <button
+                type="button"
+                className={`twi-toggle-btn${wakeEnabled ? ' on' : ''}`}
+                aria-pressed={wakeEnabled}
+                onClick={() => {
+                  setErrorMsg('')
+                  setWakeEnabled((v) => !v)
+                }}
+              >
+                <Radio size={14} />
+                <span>&ldquo;Hello ForRent&rdquo;: {wakeEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`twi-toggle-btn${autoDescribe ? ' on' : ''}`}
+              aria-pressed={autoDescribe}
+              onClick={() => setAutoDescribe((v) => !v)}
+            >
+              <Volume2 size={14} />
+              <span>Auto-guide: {autoDescribe ? 'ON' : 'OFF'}</span>
+            </button>
+            {liveStatus !== 'idle' && (
+              <>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={toggleMute}>
+                  {muted ? <MicOff size={14} /> : <Mic size={14} />}
+                  <span>{muted ? 'Unmute' : 'Mute'}</span>
+                </button>
+                <button type="button" className="btn btn-danger btn-sm" onClick={stopLiveSession}>
+                  <VolumeX size={14} />
+                  <span>End voice</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="twi-fp-body">
+        <div className="twi-fp-thread">
+          <section className="twi-fp-intro">
+            <div className="twi-fp-intro-copy">
+              <h2>Akwaaba! How can I help you rent in Ghana today?</h2>
+              <p>
+                Ask in Ghanaian Twi or English, say &ldquo;Hello ForRent&rdquo;, or pick a guide
+                below for <strong>{guideTargetInfo.title}</strong>.
+              </p>
+            </div>
+            <div className="twi-fp-action-row">
+              <button type="button" className="btn btn-primary btn-sm" onClick={triggerDescribePage}>
+                <BookOpen size={14} />
+                <span>Describe {guideTargetInfo.title} in Twi</span>
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={triggerRoomGuide}>
+                <Building2 size={14} />
+                <span>Rooms &amp; Apartments Guide</span>
+              </button>
+              <Link
+                to="/regions"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPanelOpen(false)}
+              >
+                <MapPin size={14} />
+                <span>16 Regions</span>
+              </Link>
+            </div>
+          </section>
+
+          {errorMsg && (
+            <div className="alert bad" style={{ padding: '.65rem .85rem', fontSize: '.86rem' }}>
+              {errorMsg}
+            </div>
           )}
-          <button
-            type="button"
-            className={`twi-toggle-btn${autoDescribe ? ' on' : ''}`}
-            aria-pressed={autoDescribe}
-            onClick={() => setAutoDescribe((v) => !v)}
-          >
-            <Volume2 size={13} />
-            <span>Auto-guide: {autoDescribe ? 'ON' : 'OFF'}</span>
-          </button>
-        </div>
 
-        <div className="twi-guide-actions">
-          <button type="button" className="btn btn-primary btn-sm" onClick={triggerDescribePage}>
-            <BookOpen size={13} />
-            Describe page in Twi
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={triggerRoomGuide}>
-            <Building2 size={13} />
-            Rooms &amp; Apartments
-          </button>
-        </div>
-
-        {liveStatus !== 'idle' && (
-          <div className="twi-guide-voice-bar">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleMute}>
-              {muted ? <MicOff size={14} /> : <Mic size={14} />}
-              {muted ? 'Unmute' : 'Mute'}
-            </button>
-            <button type="button" className="btn btn-danger btn-sm" onClick={stopLiveSession}>
-              <VolumeX size={14} />
-              End voice
-            </button>
-          </div>
-        )}
-
-        {errorMsg && (
-          <div className="alert bad" style={{ padding: '.5rem .65rem', fontSize: '.78rem' }}>
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="twi-guide-transcripts">
           <div className="twi-bubble-row">
             <span className="twi-bulb-avatar" aria-hidden="true">
-              <Lightbulb size={15} />
+              <Lightbulb size={16} />
             </span>
             <div className="twi-guide-msg assistant">
               <div>
-                <strong>ForRent AI:</strong> Akwaaba! {pageInfo.twiSummary}
+                <strong>ForRent AI:</strong> Akwaaba! {guideTargetInfo.twiSummary}
               </div>
               <div className="twi-mini-cards">
                 {miniCards.map((p) => (
@@ -716,11 +824,18 @@ export function TwiVoiceGuide() {
                     key={p.id}
                     to={`/properties/${p.id}`}
                     className="twi-mini-card"
-                    onClick={closePanel}
+                    onClick={() => setPanelOpen(false)}
                   >
                     <img src={p.cover_url || ''} alt={p.title} referrerPolicy="no-referrer" />
                     <div className="twi-mini-card-body">
-                      <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
                         {p.title}
                       </div>
                       <div style={{ color: '#E5BA58', fontWeight: 700 }}>
@@ -741,7 +856,7 @@ export function TwiVoiceGuide() {
             ) : (
               <div key={entry.id} className="twi-bubble-row">
                 <span className="twi-bulb-avatar" aria-hidden="true">
-                  <Lightbulb size={15} />
+                  <Lightbulb size={16} />
                 </span>
                 <div className={`twi-guide-msg ${entry.role}`}>
                   <div>{entry.text}</div>
@@ -752,11 +867,18 @@ export function TwiVoiceGuide() {
                           key={p.id}
                           to={`/properties/${p.id}`}
                           className="twi-mini-card"
-                          onClick={closePanel}
+                          onClick={() => setPanelOpen(false)}
                         >
                           <img src={p.cover_url || ''} alt={p.title} referrerPolicy="no-referrer" />
                           <div className="twi-mini-card-body">
-                            <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div
+                              style={{
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
                               {p.title}
                             </div>
                             <div style={{ color: '#E5BA58', fontWeight: 700 }}>
@@ -771,51 +893,59 @@ export function TwiVoiceGuide() {
               </div>
             )
           )}
+
+          <div ref={threadEndRef} />
         </div>
+      </main>
 
-        <button
-          type="button"
-          className="twi-toggle-btn"
-          style={{ justifySelf: 'start' }}
-          onClick={() => submitQueryText('Explain Chamber & Hall vs Self-Contained in Accra')}
-        >
-          What about apartments in East Legon?
-        </button>
+      <footer className="twi-fp-composer-wrap">
+        <div className="twi-fp-composer-inner">
+          <div className="twi-fp-prompts" aria-label="Suggested prompts">
+            {QUICK_PROMPTS.map((q) => (
+              <button
+                key={q}
+                type="button"
+                className="twi-prompt-chip"
+                onClick={() => submitQueryText(q)}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
 
-        <form className="twi-guide-form" onSubmit={handleTextSubmit}>
-          <input
-            type="text"
-            className="input"
-            placeholder="Ask ForRent AI..."
-            value={textInput}
-            onChange={(e) => setTextInput(e.target.value)}
-            aria-label="Ask ForRent AI"
-          />
-          <button
-            type="button"
-            className="icon-btn"
-            style={{ width: 34, height: 34 }}
-            onClick={() =>
-              void startLiveSession(
-                `Greet the user warmly in Twi and explain "${pageInfo.title}": ${pageInfo.aiContext}`,
-                pageInfo.twiSummary
-              )
-            }
-            aria-label="Speak to ForRent AI in Twi"
-            title="Start live Twi voice conversation"
-          >
-            <Mic size={15} />
-          </button>
-          <button
-            type="submit"
-            className="btn btn-gold btn-sm"
-            style={{ minHeight: 34, width: 38, padding: 0 }}
-            aria-label="Send message"
-          >
-            <Send size={14} />
-          </button>
-        </form>
-      </section>
+          <form className="twi-guide-form twi-fp-form" onSubmit={handleTextSubmit}>
+            <input
+              type="text"
+              className="input"
+              placeholder="Ask ForRent AI in Twi or English..."
+              value={textInput}
+              onChange={(e) => setTextInput(e.target.value)}
+              aria-label="Ask ForRent AI"
+            />
+            <button
+              type="button"
+              className={`icon-btn twi-mic-btn${liveStatus !== 'idle' ? ' live' : ''}`}
+              onClick={() =>
+                void startLiveSession(
+                  `Greet the user warmly in Twi and explain "${guideTargetInfo.title}": ${guideTargetInfo.aiContext}`,
+                  guideTargetInfo.twiSummary
+                )
+              }
+              aria-label="Speak to ForRent AI in Twi"
+              title="Start live Twi voice conversation"
+            >
+              <Mic size={16} />
+            </button>
+            <button
+              type="submit"
+              className="btn btn-gold btn-sm twi-send-btn"
+              aria-label="Send message"
+            >
+              <Send size={15} />
+            </button>
+          </form>
+        </div>
+      </footer>
     </div>
   )
 }

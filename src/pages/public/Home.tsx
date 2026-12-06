@@ -163,28 +163,13 @@ export default function Home() {
               }
               className="lg-map-preview-card"
             >
-              <svg
-                className="lg-map-preview-svg"
-                viewBox="0 0 860 190"
-                preserveAspectRatio="xMidYMid slice"
-                aria-hidden="true"
-              >
-                <defs>
-                  <radialGradient id="heroMapGlow" cx="62%" cy="48%" r="58%">
-                    <stop offset="0%" stopColor="rgba(229,186,88,0.22)" />
-                    <stop offset="100%" stopColor="rgba(9,23,18,0.92)" />
-                  </radialGradient>
-                </defs>
-                <rect width="860" height="190" fill="url(#heroMapGlow)" />
-                <path d="M-20 155 Q 280 118, 560 146 T 880 120 L 880 195 L -20 195 Z" fill="rgba(195,148,55,0.2)" />
-                <path d="M40 25 C 240 75, 490 95, 810 38" fill="none" stroke="rgba(229,186,88,0.48)" strokeWidth="2.2" />
-                <path d="M140 175 C 310 115, 510 65, 760 15" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.8" />
-                <path d="M355 8 C 380 75, 405 128, 425 182" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.4" />
-                <circle cx="575" cy="64" r="6" fill="#E5BA58" style={{ animation: 'pinPulse 2.6s ease-in-out infinite' }} />
-                <circle cx="575" cy="64" r="14" fill="rgba(229,186,88,0.24)" />
-                <circle cx="382" cy="96" r="5" fill="#F6E299" style={{ animation: 'pinPulse 3s ease-in-out infinite' }} />
-                <circle cx="712" cy="88" r="5.5" fill="#E5BA58" />
-              </svg>
+              <img
+                src={MEDIA.mapPreview}
+                alt="Aerial view of modern residential neighbourhoods across Ghana"
+                className="lg-map-preview-img"
+                referrerPolicy="no-referrer"
+              />
+              <div className="lg-map-preview-scrim" aria-hidden="true" />
 
               <div className="lg-map-preview-head">
                 <strong>Interactive Ghana Map</strong>

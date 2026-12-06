@@ -4,6 +4,7 @@ import tenantApartment from '../assets/images/card_tenant_apartment_179624286492
 import landlordExterior from '../assets/images/card_landlord_exterior_1796242864663.jpg'
 import coastalVilla from '../assets/images/property_coastal_villa_1796242865004.jpg'
 import courtyardHome from '../assets/images/property_courtyard_home_1796242865469.jpg'
+import mapAerialPreview from '../assets/images/ghana_map_aerial_preview_1796595451211.jpg'
 import forRentLogoBlended from '../assets/images/forrent_logo_blended.png'
 import type { PropertyCardData } from './types'
 
@@ -17,6 +18,7 @@ export const MEDIA = {
   landlordCard: envOr(import.meta.env.VITE_LANDLORD_CARD_IMAGE_URL, landlordExterior),
   coastalVilla,
   courtyardHome,
+  mapPreview: mapAerialPreview,
   logo: forRentLogoBlended,
 }
 

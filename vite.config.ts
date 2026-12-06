@@ -55,6 +55,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+        globIgnores: ['assets/aistudio/**'],
       },
       devOptions: {
         enabled: false,

@@ -1,7 +1,7 @@
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching'
 import { clientsClaim } from 'workbox-core'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
+import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 
@@ -61,13 +61,27 @@ const validManifest = Array.isArray(manifestEntries) ? manifestEntries : []
 cleanupOutdatedCaches()
 precacheAndRoute(validManifest)
 
-// SPA offline navigation fallback (only when index.html is present in the precache manifest)
-const hasPrecachedIndex = validManifest.some((entry) =>
-  typeof entry === 'string' ? entry === '/index.html' || entry === 'index.html' : entry.url.endsWith('index.html')
+// Always prefer live network HTML on navigation so deployments take effect immediately, falling back to precache when offline
+const navNetworkFirst = new NetworkFirst({
+  cacheName: 'pages-cache',
+  networkTimeoutSeconds: 4,
+})
+
+registerRoute(
+  new NavigationRoute(
+    async (options) => {
+      try {
+        const res = await navNetworkFirst.handle(options)
+        if (res) return res
+      } catch {
+        // Fall back to precached index.html when offline
+      }
+      const cached = (await matchPrecache('/index.html')) || (await matchPrecache('index.html'))
+      return cached || Response.error()
+    },
+    { denylist: [/^\/api\//, /^\/ws\b/] },
+  ),
 )
-if (hasPrecachedIndex) {
-  registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')))
-}
 
 // Cache Google Fonts stylesheets & font files
 registerRoute(

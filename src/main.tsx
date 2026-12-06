@@ -17,7 +17,35 @@ import './styles/components.css'
 import './styles/dashboard.css'
 
 if (import.meta.env.PROD) {
-  registerSW({ immediate: true })
+  let reloading = false
+  const hadController = Boolean(typeof navigator !== 'undefined' && navigator.serviceWorker?.controller)
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return
+      reloading = true
+      window.location.reload()
+    })
+  }
+
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      void updateSW(true)
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) return
+      const checkUpdate = () => {
+        void registration.update().catch(() => {})
+      }
+      checkUpdate()
+      window.setInterval(checkUpdate, 60_000)
+      window.addEventListener('online', checkUpdate)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkUpdate()
+      })
+    },
+  })
 } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.getRegistrations().then((regs) => {
     regs.forEach((reg) => void reg.unregister())

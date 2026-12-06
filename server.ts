@@ -66,9 +66,21 @@ async function startServer() {
     app.use(vite.middlewares)
   } else {
     const distDir = path.resolve(process.cwd(), 'dist')
-    app.use(express.static(distDir, { index: false }))
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          if (/\.(html|webmanifest)$/i.test(filePath) || /[\\/](sw|registerSW)\.js$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+          }
+        },
+      }),
+    )
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/ws')) return next()
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
       res.sendFile(path.join(distDir, 'index.html'))
     })
   }

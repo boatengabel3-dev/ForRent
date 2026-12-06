@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -11,10 +12,14 @@ import {
   ExternalLink,
   Lock,
   LogOut,
+  Mail,
   MapPin,
+  Phone,
   Receipt,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
+  User,
   Wallet,
 } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
@@ -34,7 +39,7 @@ import {
   GHANA_REGIONS_INFO,
   TENANT_FEE_FALLBACK,
 } from '../../lib/constants'
-import { daysLeft, fmtDate, ghs } from '../../lib/format'
+import { daysLeft, fmtDate, ghs, normalizeGhPhone } from '../../lib/format'
 import { getCityImage } from '../../lib/media'
 import { useToast } from '../../lib/toast'
 import { Kente, Logo, PageSkeleton, Spinner } from '../../components/Common'
@@ -55,8 +60,38 @@ type CheckoutStage =
   | 'initializing'
   | 'pending_checkout'
   | 'verifying'
+  | 'confirmed'
+
+type FieldState = 'idle' | 'valid' | 'invalid'
+
+interface FieldFeedback {
+  valid: boolean
+  state: FieldState
+  message: string
+}
+
+interface ConfirmedReceipt {
+  reference: string
+  amount: number
+  methodLabel: string
+  payerName: string
+  email: string
+  momoNumber?: string | null
+  expiresAt: string
+}
 
 const FLY_TRANSITION = { duration: 0.4, ease: [0.16, 1, 0.3, 1] as const }
+
+const SPARK_OFFSETS = [
+  { x: 0, y: -44, color: '#E5BA58' },
+  { x: 32, y: -32, color: '#38B376' },
+  { x: 44, y: 0, color: '#E5BA58' },
+  { x: 32, y: 32, color: '#38B376' },
+  { x: 0, y: 44, color: '#E5BA58' },
+  { x: -32, y: 32, color: '#38B376' },
+  { x: -44, y: 0, color: '#E5BA58' },
+  { x: -32, y: -32, color: '#38B376' },
+]
 
 const METHOD_OPTIONS: {
   id: MethodChoice
@@ -88,6 +123,166 @@ const METHOD_OPTIONS: {
   },
 ]
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function detectGhNetwork(normalized: string): string {
+  const prefix = normalized.slice(4, 6)
+  if (['24', '25', '53', '54', '55', '59'].includes(prefix)) return 'MTN MoMo'
+  if (['20', '50'].includes(prefix)) return 'Telecel Cash'
+  if (['26', '27', '56', '57'].includes(prefix)) return 'AT Money'
+  return 'Ghana MoMo'
+}
+
+function validatePayerName(value: string, touched: boolean, isCard: boolean): FieldFeedback {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return {
+      valid: false,
+      state: touched ? 'invalid' : 'idle',
+      message: touched
+        ? isCard
+          ? 'Cardholder full name is required before continuing.'
+          : 'Your full name is required for your Paystack receipt.'
+        : isCard
+          ? 'Required · Full name matching your Visa or Mastercard'
+          : 'Required · Full name for your receipt',
+    }
+  }
+  if (trimmed.length < 2) {
+    return {
+      valid: false,
+      state: 'invalid',
+      message: 'Enter at least 2 characters for your full name.',
+    }
+  }
+  if (trimmed.length > 100) {
+    return {
+      valid: false,
+      state: 'invalid',
+      message: 'Full name must be under 100 characters.',
+    }
+  }
+  return {
+    valid: true,
+    state: 'valid',
+    message: isCard ? 'Cardholder name ready' : 'Receipt name looks good',
+  }
+}
+
+function validateReceiptEmail(value: string, touched: boolean): FieldFeedback {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return {
+      valid: false,
+      state: touched ? 'invalid' : 'idle',
+      message: touched
+        ? 'Receipt email is required so Paystack can send your confirmation.'
+        : 'Required · Paystack confirmation & receipt email',
+    }
+  }
+  if (!EMAIL_RE.test(trimmed)) {
+    return {
+      valid: false,
+      state: 'invalid',
+      message: 'Enter a valid email address (e.g. kwame@example.com).',
+    }
+  }
+  return {
+    valid: true,
+    state: 'valid',
+    message: 'Valid receipt email · Confirmation sent here',
+  }
+}
+
+function validateMomoPhone(value: string, touched: boolean, required: boolean): FieldFeedback {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    if (!required) {
+      return {
+        valid: true,
+        state: 'idle',
+        message: 'Optional · Enter your MTN, Telecel, or AT MoMo number',
+      }
+    }
+    return {
+      valid: false,
+      state: touched ? 'invalid' : 'idle',
+      message: touched
+        ? 'Enter a valid 10-digit Ghana MoMo number (e.g. 024 123 4567).'
+        : 'Required · 10-digit Ghana MoMo number (MTN, Telecel, or AT)',
+    }
+  }
+
+  const normalized = normalizeGhPhone(trimmed)
+  if (normalized) {
+    return {
+      valid: true,
+      state: 'valid',
+      message: `Valid ${detectGhNetwork(normalized)} number (${normalized})`,
+    }
+  }
+
+  const hasInvalidChars = /[^0-9+\s-]/.test(trimmed)
+  const digitsOnly = trimmed.replace(/\D/g, '')
+  if (!hasInvalidChars && !touched && digitsOnly.length > 0 && digitsOnly.length < 10) {
+    const needed = trimmed.startsWith('+') || trimmed.startsWith('233') ? Math.max(1, 12 - digitsOnly.length) : 10 - digitsOnly.length
+    return {
+      valid: false,
+      state: 'idle',
+      message: `Keep typing · ${needed} more ${needed === 1 ? 'digit' : 'digits'} needed for a Ghana MoMo number`,
+    }
+  }
+
+  return {
+    valid: false,
+    state: 'invalid',
+    message: 'Use a valid Ghana MoMo prefix (024, 054, 055, 059, 020, 050, 027, 057) or +233…',
+  }
+}
+
+function PaymentSuccessBadge() {
+  return (
+    <div className="pay-success-stage" aria-hidden="true">
+      <motion.span
+        className="pay-success-ring"
+        initial={{ scale: 0.55, opacity: 0 }}
+        animate={{ scale: [0.88, 1.12, 1], opacity: [0, 0.9, 0.55] }}
+        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+      />
+      {SPARK_OFFSETS.map((s, idx) => (
+        <motion.span
+          key={idx}
+          className="pay-success-dot"
+          style={{ background: s.color }}
+          initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+          animate={{ x: s.x, y: s.y, scale: [0, 1.15, 0], opacity: [0, 1, 0] }}
+          transition={{ duration: 0.72, delay: 0.08 + idx * 0.02, ease: [0.16, 1, 0.3, 1] }}
+        />
+      ))}
+      <motion.div
+        className="pay-success-badge"
+        initial={{ scale: 0, rotate: -22 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+      >
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+          <motion.path
+            d="M5 12.5L9.5 17L19 7.5"
+            stroke="#FFFFFF"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="30"
+            initial={{ strokeDashoffset: 30, opacity: 0.3 }}
+            animate={{ strokeDashoffset: 0, opacity: 1 }}
+            transition={{ duration: 0.42, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          />
+        </svg>
+      </motion.div>
+    </div>
+  )
+}
+
 export default function PayAccess() {
   const { profile, signOut } = useAuth()
   const { selectedRegion, selectRegion } = useRegion()
@@ -102,9 +297,23 @@ export default function PayAccess() {
   const [stage, setStage] = useState<CheckoutStage>('choose_method')
   const [extending, setExtending] = useState(false)
   const [activeTx, setActiveTx] = useState<InitializedPayment | null>(null)
+  const [confirmedReceipt, setConfirmedReceipt] = useState<ConfirmedReceipt | null>(null)
   const [selectedCity, setSelectedCity] = useState<string>('')
   const [regionsOpen, setRegionsOpen] = useState(false)
   const [error, setError] = useState('')
+
+  const [payerName, setPayerName] = useState('')
+  const [receiptEmail, setReceiptEmail] = useState('')
+  const [momoPhone, setMomoPhone] = useState('')
+  const [touched, setTouched] = useState({ name: false, email: false, momo: false })
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+
+  useEffect(() => {
+    if (!profile) return
+    setPayerName((prev) => (prev ? prev : profile.full_name || ''))
+    setReceiptEmail((prev) => (prev ? prev : profile.email || ''))
+    setMomoPhone((prev) => (prev ? prev : profile.phone || ''))
+  }, [profile])
 
   const counts = useQuery({
     queryKey: ['loc-counts'],
@@ -147,14 +356,27 @@ export default function PayAccess() {
     entitled && subscription?.expires_at ? new Date(subscription.expires_at) : new Date()
   const projectedExpiry = new Date(baseDate.getTime() + days * 86_400_000).toISOString()
 
-  const inUnlockedView = entitled && !extending
-  const activeStep = inUnlockedView
-    ? 4
-    : stage === 'initializing' || stage === 'pending_checkout' || stage === 'verifying'
-      ? 3
-      : stage === 'summary'
+  const showMomoField = method === 'mobile_money' || method === 'all'
+  const momoRequired = method === 'mobile_money'
+  const nameCheck = validatePayerName(payerName, touched.name || submitAttempted, method === 'card')
+  const emailCheck = validateReceiptEmail(receiptEmail, touched.email || submitAttempted)
+  const momoCheck = showMomoField
+    ? validateMomoPhone(momoPhone, touched.momo || submitAttempted, momoRequired)
+    : { valid: true, state: 'idle' as FieldState, message: '' }
+
+  const formReady = nameCheck.valid && emailCheck.valid && momoCheck.valid
+  const missingCount = [nameCheck.valid, emailCheck.valid, momoCheck.valid].filter((v) => !v).length
+
+  const inConfirmedView = stage === 'confirmed' && Boolean(confirmedReceipt)
+  const inUnlockedView = !inConfirmedView && entitled && !extending
+  const activeStep =
+    inConfirmedView || inUnlockedView
+      ? 4
+      : stage === 'initializing' || stage === 'pending_checkout' || stage === 'verifying'
         ? 3
-        : 2
+        : stage === 'summary'
+          ? 3
+          : 2
 
   const stepperItems = [
     {
@@ -170,24 +392,26 @@ export default function PayAccess() {
     {
       step: 3,
       title: 'Paystack',
-      sub: inUnlockedView
-        ? 'Paid'
-        : stage === 'verifying'
-          ? 'Verifying…'
-          : stage === 'pending_checkout'
-            ? 'Pending'
-            : stage === 'summary'
-              ? 'Summary'
-              : ghs(fee),
+      sub:
+        inConfirmedView || inUnlockedView
+          ? 'Paid'
+          : stage === 'verifying'
+            ? 'Verifying…'
+            : stage === 'pending_checkout'
+              ? 'Pending'
+              : stage === 'summary'
+                ? 'Summary'
+                : ghs(fee),
     },
     {
       step: 4,
       title: 'Access',
-      sub: inUnlockedView
-        ? profile?.role === 'admin'
-          ? 'Unlimited'
-          : `${daysLeft(subscription?.expires_at)}d left`
-        : `${days} days`,
+      sub:
+        inConfirmedView || inUnlockedView
+          ? profile?.role === 'admin'
+            ? 'Unlimited'
+            : `${Math.max(days, daysLeft(subscription?.expires_at))}d left`
+          : `${days} days`,
     },
   ]
 
@@ -202,7 +426,7 @@ export default function PayAccess() {
   const handleCitySelect = (city: string, region: string) => {
     selectRegion(region)
     setSelectedCity(city)
-    if (inUnlockedView) {
+    if (inUnlockedView || inConfirmedView) {
       nav(`/explore?city=${encodeURIComponent(city)}`)
       return
     }
@@ -211,11 +435,22 @@ export default function PayAccess() {
   }
 
   const handleRegionsAction = () => {
-    if (inUnlockedView) {
+    if (inUnlockedView || inConfirmedView) {
       nav('/regions')
       return
     }
     setRegionsOpen((v) => !v)
+  }
+
+  const handleReviewSummary = () => {
+    setSubmitAttempted(true)
+    setTouched({ name: true, email: true, momo: true })
+    setError('')
+    if (!formReady) {
+      toast('Please complete the highlighted payment fields before continuing.', 'bad')
+      return
+    }
+    setStage('summary')
   }
 
   const verifyAndUnlock = async (reference: string) => {
@@ -228,11 +463,17 @@ export default function PayAccess() {
         await qc.invalidateQueries({ queryKey: ['pending-access-payment'] })
         localStorage.removeItem('forrent_after_pay')
         setExtending(false)
-        setStage('choose_method')
-        toast('Payment confirmed. Welcome to ForRent.', 'ok')
-        nav(selectedCity ? `/explore?city=${encodeURIComponent(selectedCity)}` : nextPath, {
-          replace: true,
+        setConfirmedReceipt({
+          reference,
+          amount: fee,
+          methodLabel: selectedMethod.label,
+          payerName: payerName.trim() || profile?.full_name || profile?.email || 'Member',
+          email: receiptEmail.trim() || profile?.email || '',
+          momoNumber: showMomoField ? normalizeGhPhone(momoPhone) : null,
+          expiresAt: projectedExpiry,
         })
+        setStage('confirmed')
+        toast('Payment confirmed. Access unlocked.', 'ok')
         return true
       }
       if (res.result === 'pending') {
@@ -251,6 +492,14 @@ export default function PayAccess() {
   }
 
   const startPaystackPayment = async () => {
+    setSubmitAttempted(true)
+    setTouched({ name: true, email: true, momo: true })
+    if (!formReady) {
+      setStage('choose_method')
+      toast('Please fix the highlighted payment details before submitting.', 'bad')
+      return
+    }
+
     setError('')
     setStage('initializing')
     try {
@@ -319,17 +568,24 @@ export default function PayAccess() {
       await qc.invalidateQueries({ queryKey: ['subscription'] })
       const fresh = await supabase
         .from('tenant_subscriptions')
-        .select('id')
+        .select('id, expires_at')
         .eq('tenant_id', profile!.id)
         .eq('status', 'active')
         .gt('expires_at', new Date().toISOString())
         .limit(1)
         .maybeSingle()
       if (fresh.data || profile?.role === 'admin') {
-        toast('Access verified.', 'ok')
-        nav(selectedCity ? `/explore?city=${encodeURIComponent(selectedCity)}` : nextPath, {
-          replace: true,
+        setConfirmedReceipt({
+          reference: 'ACTIVE-PASS',
+          amount: fee,
+          methodLabel: selectedMethod.label,
+          payerName: payerName.trim() || profile?.full_name || profile?.email || 'Member',
+          email: receiptEmail.trim() || profile?.email || '',
+          momoNumber: showMomoField ? normalizeGhPhone(momoPhone) : null,
+          expiresAt: fresh.data?.expires_at || projectedExpiry,
         })
+        setStage('confirmed')
+        toast('Access verified.', 'ok')
       } else {
         setStage('choose_method')
         toast('No active pass found yet. Complete Paystack checkout to unlock access.', 'bad')
@@ -341,6 +597,9 @@ export default function PayAccess() {
   }
 
   const pct = Math.round(((activeStep - 1) / (stepperItems.length - 1)) * 100)
+  const enterDestination = selectedCity
+    ? `/explore?city=${encodeURIComponent(selectedCity)}`
+    : nextPath
 
   return (
     <div className="pay-shell">
@@ -383,12 +642,12 @@ export default function PayAccess() {
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={handleRegionsAction}
-                  aria-expanded={!inUnlockedView ? regionsOpen : undefined}
+                  aria-expanded={!inUnlockedView && !inConfirmedView ? regionsOpen : undefined}
                 >
                   <MapPin size={15} />
                   View all 16 regions
                 </button>
-                {!inUnlockedView && (
+                {!inUnlockedView && !inConfirmedView && (
                   <button
                     type="button"
                     className="btn btn-gold btn-sm pay-jump-btn"
@@ -402,7 +661,7 @@ export default function PayAccess() {
             </motion.header>
 
             <AnimatePresence>
-              {regionsOpen && !inUnlockedView && (
+              {regionsOpen && !inUnlockedView && !inConfirmedView && (
                 <motion.div
                   className="pay-regions-drawer"
                   initial={{ opacity: 0, y: -14, scale: 0.98 }}
@@ -507,8 +766,9 @@ export default function PayAccess() {
               </div>
               <ol className="pay-stepper-list">
                 {stepperItems.map((s) => {
-                  const isDone = inUnlockedView ? s.step <= 4 : s.step < activeStep
-                  const isCurrent = !inUnlockedView && s.step === activeStep
+                  const isDone =
+                    inConfirmedView || inUnlockedView ? s.step <= 4 : s.step < activeStep
+                  const isCurrent = !inConfirmedView && !inUnlockedView && s.step === activeStep
                   return (
                     <li
                       key={s.step}
@@ -530,7 +790,112 @@ export default function PayAccess() {
 
             {/* Focused 3D Checkout Experience */}
             <AnimatePresence mode="wait">
-              {inUnlockedView ? (
+              {inConfirmedView && confirmedReceipt ? (
+                <motion.div
+                  key="pay-confirmed"
+                  initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -14, scale: 0.98 }}
+                  transition={FLY_TRANSITION}
+                >
+                  <div className="pay-branded-card" aria-live="polite">
+                    <div className="pay-brand-banner">
+                      <div className="pay-brand-banner-crest" aria-hidden="true">
+                        <GyeNyameCrest size={78} interactive={false} tone="banner" />
+                      </div>
+                      <div className="pay-brand-banner-top">
+                        <div className="pay-brand-mark-row">
+                          <span className="pay-brand-emblem">
+                            <img src="/logo-emblem.png" alt="ForRent" />
+                          </span>
+                          <div>
+                            <div className="pay-brand-name">Payment Confirmed</div>
+                            <div className="pay-brand-sub">ForRent Access Pass Activated</div>
+                          </div>
+                        </div>
+                        <span className="pay-brand-days">{days}d active</span>
+                      </div>
+                      <Kente />
+                    </div>
+
+                    <div className="pay-brand-body stack">
+                      <div className="pay-success-hero">
+                        <PaymentSuccessBadge />
+                        <motion.h2
+                          style={{ margin: '.2rem 0 0', fontSize: '1.45rem' }}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.34, delay: 0.14 }}
+                        >
+                          You&apos;re unlocked across Ghana
+                        </motion.h2>
+                        <motion.p
+                          className="small muted"
+                          style={{ margin: 0, maxWidth: '34ch' }}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.34, delay: 0.2 }}
+                        >
+                          Transaction verified with Paystack. Full rental details and landlord contacts are now open.
+                        </motion.p>
+                      </div>
+
+                      <motion.div
+                        className="pay-receipt-table"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.36, delay: 0.24 }}
+                      >
+                        <div className="pay-summary-row">
+                          <span className="muted">Reference</span>
+                          <strong className="pay-tabular">{confirmedReceipt.reference}</strong>
+                        </div>
+                        <div className="pay-summary-row">
+                          <span className="muted">Account holder</span>
+                          <span className="pay-truncate">{confirmedReceipt.payerName}</span>
+                        </div>
+                        <div className="pay-summary-row">
+                          <span className="muted">Receipt email</span>
+                          <span className="pay-truncate">{confirmedReceipt.email}</span>
+                        </div>
+                        {confirmedReceipt.momoNumber && (
+                          <div className="pay-summary-row">
+                            <span className="muted">MoMo number</span>
+                            <span className="pay-tabular">{confirmedReceipt.momoNumber}</span>
+                          </div>
+                        )}
+                        <div className="pay-summary-row">
+                          <span className="muted">Channel</span>
+                          <span>{confirmedReceipt.methodLabel}</span>
+                        </div>
+                        <div className="pay-summary-row">
+                          <span className="muted">Valid until</span>
+                          <span className="pay-tabular">{fmtDate(confirmedReceipt.expiresAt)}</span>
+                        </div>
+                        <div className="pay-summary-row pay-summary-total">
+                          <strong>Total paid</strong>
+                          <strong className="pay-tabular">{ghs(confirmedReceipt.amount)}</strong>
+                        </div>
+                      </motion.div>
+
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.36, delay: 0.32 }}
+                      >
+                        <Link
+                          to={enterDestination}
+                          className="btn btn-gold btn-block pay-primary-btn"
+                        >
+                          <ShieldCheck size={17} />
+                          Enter ForRent Website
+                          <ArrowRight size={17} />
+                        </Link>
+                      </motion.div>
+                    </div>
+                  </div>
+                </motion.div>
+              ) : inUnlockedView ? (
                 <motion.div
                   key="pay-unlocked"
                   initial={{ opacity: 0, y: 20, scale: 0.98 }}
@@ -559,8 +924,20 @@ export default function PayAccess() {
                     </div>
 
                     <div className="pay-brand-body stack">
-                      <div className="pay-unlocked-row">
-                        <CheckCircle2 size={22} color="var(--ok)" />
+                      <motion.div
+                        className="pay-unlocked-row"
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.35, delay: 0.08 }}
+                      >
+                        <motion.span
+                          initial={{ scale: 0, rotate: -20 }}
+                          animate={{ scale: 1, rotate: 0 }}
+                          transition={{ type: 'spring', stiffness: 320, damping: 18, delay: 0.12 }}
+                          style={{ display: 'inline-flex' }}
+                        >
+                          <CheckCircle2 size={24} color="var(--ok)" />
+                        </motion.span>
                         <div>
                           <strong>Full website access unlocked</strong>
                           <div className="small muted">
@@ -569,9 +946,14 @@ export default function PayAccess() {
                               : `Valid until ${fmtDate(subscription?.expires_at)}`}
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
 
-                      <div className="pay-receipt-table">
+                      <motion.div
+                        className="pay-receipt-table"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.32, delay: 0.14 }}
+                      >
                         <div className="pay-summary-row">
                           <span className="muted">Member</span>
                           <strong className="pay-truncate">{profile?.full_name || profile?.email}</strong>
@@ -582,12 +964,18 @@ export default function PayAccess() {
                             {profile?.role}
                           </span>
                         </div>
-                      </div>
+                      </motion.div>
 
-                      <Link to={nextPath} className="btn btn-gold btn-block pay-primary-btn">
-                        Enter ForRent Website
-                        <ArrowRight size={17} />
-                      </Link>
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.32, delay: 0.2 }}
+                      >
+                        <Link to={nextPath} className="btn btn-gold btn-block pay-primary-btn">
+                          Enter ForRent Website
+                          <ArrowRight size={17} />
+                        </Link>
+                      </motion.div>
 
                       {profile?.role !== 'admin' && (
                         <motion.button
@@ -673,11 +1061,147 @@ export default function PayAccess() {
                         </div>
                       </div>
 
-                      <div className="pay-summary-lines">
-                        <div className="pay-summary-row">
-                          <span className="muted">Account</span>
-                          <span className="pay-truncate">{profile?.email}</span>
+                      {/* Real-Time Validated Payment Form Fields */}
+                      <div className="pay-form-fields">
+                        <div className="pay-form-field">
+                          <div className="pay-form-label-row">
+                            <label htmlFor="pay-name" className="pay-form-label">
+                              {method === 'card' ? 'Cardholder full name' : 'Full name'}
+                            </label>
+                            <span className="pay-req-tag">Required</span>
+                          </div>
+                          <div className="pay-input-wrap">
+                            <User size={15} className="pay-input-icon" aria-hidden="true" />
+                            <input
+                              id="pay-name"
+                              type="text"
+                              autoComplete="name"
+                              placeholder="e.g. Kwame Boateng"
+                              className={`pay-input${nameCheck.state === 'valid' ? ' is-valid' : nameCheck.state === 'invalid' ? ' is-invalid' : ''}`}
+                              value={payerName}
+                              onChange={(e) => setPayerName(e.target.value)}
+                              onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                              aria-invalid={nameCheck.state === 'invalid'}
+                              aria-describedby="pay-name-fb"
+                            />
+                            <span className="pay-input-status-icon" aria-hidden="true">
+                              {nameCheck.state === 'valid' && <CheckCircle2 size={16} color="#279961" />}
+                              {nameCheck.state === 'invalid' && <AlertCircle size={16} color="#D94E43" />}
+                            </span>
+                          </div>
+                          <span
+                            id="pay-name-fb"
+                            className={`pay-field-feedback ${nameCheck.state === 'valid' ? 'ok' : nameCheck.state === 'invalid' ? 'bad' : 'hint'}`}
+                          >
+                            {nameCheck.message}
+                          </span>
                         </div>
+
+                        <div className="pay-form-field">
+                          <div className="pay-form-label-row">
+                            <label htmlFor="pay-email" className="pay-form-label">
+                              Receipt email
+                            </label>
+                            <span className="pay-req-tag">Required</span>
+                          </div>
+                          <div className="pay-input-wrap">
+                            <Mail size={15} className="pay-input-icon" aria-hidden="true" />
+                            <input
+                              id="pay-email"
+                              type="email"
+                              autoComplete="email"
+                              placeholder="name@example.com"
+                              className={`pay-input${emailCheck.state === 'valid' ? ' is-valid' : emailCheck.state === 'invalid' ? ' is-invalid' : ''}`}
+                              value={receiptEmail}
+                              onChange={(e) => setReceiptEmail(e.target.value)}
+                              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                              aria-invalid={emailCheck.state === 'invalid'}
+                              aria-describedby="pay-email-fb"
+                            />
+                            <span className="pay-input-status-icon" aria-hidden="true">
+                              {emailCheck.state === 'valid' && <CheckCircle2 size={16} color="#279961" />}
+                              {emailCheck.state === 'invalid' && <AlertCircle size={16} color="#D94E43" />}
+                            </span>
+                          </div>
+                          <span
+                            id="pay-email-fb"
+                            className={`pay-field-feedback ${emailCheck.state === 'valid' ? 'ok' : emailCheck.state === 'invalid' ? 'bad' : 'hint'}`}
+                          >
+                            {emailCheck.message}
+                          </span>
+                        </div>
+
+                        <AnimatePresence initial={false}>
+                          {showMomoField && (
+                            <motion.div
+                              key="momo-field"
+                              className="pay-form-field"
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                              style={{ overflow: 'hidden' }}
+                            >
+                              <div className="pay-form-label-row">
+                                <label htmlFor="pay-momo" className="pay-form-label">
+                                  Ghana Mobile Money number
+                                </label>
+                                <span className="pay-req-tag">
+                                  {momoRequired ? 'Required' : 'Optional'}
+                                </span>
+                              </div>
+                              <div className="pay-input-wrap">
+                                <Phone size={15} className="pay-input-icon" aria-hidden="true" />
+                                <input
+                                  id="pay-momo"
+                                  type="tel"
+                                  inputMode="tel"
+                                  autoComplete="tel"
+                                  placeholder="024 123 4567"
+                                  className={`pay-input${momoCheck.state === 'valid' ? ' is-valid' : momoCheck.state === 'invalid' ? ' is-invalid' : ''}`}
+                                  value={momoPhone}
+                                  onChange={(e) => setMomoPhone(e.target.value)}
+                                  onBlur={() => setTouched((t) => ({ ...t, momo: true }))}
+                                  aria-invalid={momoCheck.state === 'invalid'}
+                                  aria-describedby="pay-momo-fb"
+                                />
+                                <span className="pay-input-status-icon" aria-hidden="true">
+                                  {momoCheck.state === 'valid' && (
+                                    <CheckCircle2 size={16} color="#279961" />
+                                  )}
+                                  {momoCheck.state === 'invalid' && (
+                                    <AlertCircle size={16} color="#D94E43" />
+                                  )}
+                                </span>
+                              </div>
+                              <span
+                                id="pay-momo-fb"
+                                className={`pay-field-feedback ${momoCheck.state === 'valid' ? 'ok' : momoCheck.state === 'invalid' ? 'bad' : 'hint'}`}
+                              >
+                                {momoCheck.message}
+                              </span>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+
+                        <div className={`pay-readiness-row ${formReady ? 'ok' : 'pending'}`} aria-live="polite">
+                          {formReady ? (
+                            <>
+                              <CheckCircle2 size={15} />
+                              <span>All required payment fields verified — ready to review</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertCircle size={15} />
+                              <span>
+                                {missingCount} required {missingCount === 1 ? 'field' : 'fields'} needed before checkout
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pay-summary-lines">
                         <div className="pay-summary-row">
                           <span className="muted">Duration</span>
                           <span>{days} days · No auto-debit</span>
@@ -690,10 +1214,7 @@ export default function PayAccess() {
                         whileHover={{ y: -3, scale: 1.014 }}
                         whileTap={{ scale: 0.97, y: 1.5 }}
                         transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-                        onClick={() => {
-                          setError('')
-                          setStage('summary')
-                        }}
+                        onClick={handleReviewSummary}
                       >
                         <Receipt size={17} />
                         Review Payment Summary
@@ -775,7 +1296,7 @@ export default function PayAccess() {
                           disabled={stage === 'initializing' || stage === 'verifying'}
                         >
                           <ArrowLeft size={14} />
-                          Change method
+                          Edit details
                         </button>
                       </div>
 
@@ -783,13 +1304,19 @@ export default function PayAccess() {
                         <div className="pay-summary-row">
                           <span className="muted">Account holder</span>
                           <strong className="pay-truncate">
-                            {profile?.full_name || profile?.email}
+                            {payerName.trim() || profile?.full_name || profile?.email}
                           </strong>
                         </div>
                         <div className="pay-summary-row">
                           <span className="muted">Receipt email</span>
-                          <span className="pay-truncate">{profile?.email}</span>
+                          <span className="pay-truncate">{receiptEmail.trim() || profile?.email}</span>
                         </div>
+                        {showMomoField && normalizeGhPhone(momoPhone) && (
+                          <div className="pay-summary-row">
+                            <span className="muted">MoMo number</span>
+                            <span className="pay-tabular">{normalizeGhPhone(momoPhone)}</span>
+                          </div>
+                        )}
                         <div className="pay-summary-row">
                           <span className="muted">Payment method</span>
                           <ChannelLogos channel={method} />

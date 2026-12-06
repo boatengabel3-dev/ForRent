@@ -59,12 +59,12 @@ clientsClaim()
 const manifestEntries = self.__WB_MANIFEST
 const validManifest = Array.isArray(manifestEntries) ? manifestEntries : []
 cleanupOutdatedCaches()
-precacheAndRoute(validManifest)
 
-// Always prefer live network HTML on navigation so deployments take effect immediately, falling back to precache when offline
+// Always prefer live network HTML on navigation BEFORE precache route matching so mobile & PWA clients receive updates immediately
 const navNetworkFirst = new NetworkFirst({
   cacheName: 'pages-cache',
   networkTimeoutSeconds: 4,
+  fetchOptions: { cache: 'no-store' },
 })
 
 registerRoute(
@@ -82,6 +82,12 @@ registerRoute(
     { denylist: [/^\/api\//, /^\/ws\b/] },
   ),
 )
+
+precacheAndRoute(validManifest, { directoryIndex: undefined })
+
+sw.addEventListener('activate', (event: { waitUntil: (p: Promise<unknown>) => void }) => {
+  event.waitUntil(caches.delete('pages-cache').catch(() => false))
+})
 
 // Cache Google Fonts stylesheets & font files
 registerRoute(

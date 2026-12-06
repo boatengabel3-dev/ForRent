@@ -140,7 +140,7 @@ export default function Login() {
             </button>
 
             <p className="small center" style={{ marginTop: '.85rem', marginBottom: 0 }}>
-              <Link to="/forgot-password" style={{ color: 'rgba(247,246,241,0.78)' }}>
+              <Link to="/forgot-password" className="auth-forgot-link">
                 Forgot Password?
               </Link>
             </p>
@@ -152,9 +152,9 @@ export default function Login() {
             or
           </div>
           <GoogleButton redirectTo={loc.state?.from} />
-          <p className="small center" style={{ margin: '.25rem 0 0', color: 'rgba(247,246,241,0.82)' }}>
+          <p className="small center auth-alt-copy" style={{ margin: '.25rem 0 0' }}>
             New to ForRent?{' '}
-            <Link to="/signup" style={{ color: '#E5BA58', fontWeight: 700 }}>
+            <Link to="/signup" className="auth-signup-link">
               Sign Up
             </Link>
           </p>

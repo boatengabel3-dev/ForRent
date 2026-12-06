@@ -369,7 +369,7 @@ export default function Signup() {
             <div className="center stack" style={{ paddingBlock: '1rem' }}>
               <MailCheck size={44} color="#E5BA58" />
               <h2 style={{ color: '#FFFFFF', margin: 0 }}>Check your email</h2>
-              <p style={{ color: 'rgba(247,246,241,0.82)', maxWidth: '40ch' }}>
+              <p className="auth-alt-copy" style={{ maxWidth: '40ch' }}>
                 We sent a confirmation link to <b>{sent}</b>. Open it to activate your account,
                 then log in.
               </p>
@@ -380,13 +380,11 @@ export default function Signup() {
           ) : (
             <>
               <div className="row between" style={{ marginBottom: '.85rem' }}>
-                <Link to="/" className="auth-back-link" style={{ color: '#E5BA58' }}>
+                <Link to="/" className="auth-back-link">
                   <ArrowLeft size={15} />
                   Back to Welcome
                 </Link>
-                <span className="small" style={{ color: 'rgba(247,246,241,0.7)' }}>
-                  Step 1 of 2
-                </span>
+                <span className="small muted">Step 1 of 2</span>
               </div>
 
               <div className="acct-grid">
@@ -598,7 +596,6 @@ export default function Signup() {
                           style={{
                             gridColumn: '1 / -1',
                             marginTop: '-.4rem',
-                            color: 'rgba(247,246,241,0.72)',
                           }}
                         >
                           You can add a profile photo and optional identification in Profile
@@ -621,7 +618,7 @@ export default function Signup() {
               </AnimatePresence>
 
               {!role && (
-                <p className="hint center" style={{ color: 'rgba(247,246,241,0.76)' }}>
+                <p className="hint center">
                   Choose an account type to continue.
                 </p>
               )}
@@ -631,19 +628,19 @@ export default function Signup() {
 
         {!sent && (
           <div className="auth-liquid-alt-row" style={{ width: 'min(600px, 100%)' }}>
-            <p className="small center" style={{ margin: 0, color: 'rgba(247,246,241,0.85)' }}>
+            <p className="small center auth-alt-copy" style={{ margin: 0 }}>
               Already have an account?{' '}
-              <Link to="/login" style={{ color: '#E5BA58', fontWeight: 700 }}>
+              <Link to="/login" className="auth-signup-link">
                 Log in
               </Link>
             </p>
-            <p className="hint center" style={{ margin: 0, color: 'rgba(247,246,241,0.68)' }}>
+            <p className="hint center" style={{ margin: 0 }}>
               By signing up you agree to the{' '}
-              <Link to="/terms" style={{ color: '#E5BA58' }}>
+              <Link to="/terms" className="auth-signup-link">
                 Terms
               </Link>{' '}
               and{' '}
-              <Link to="/privacy" style={{ color: '#E5BA58' }}>
+              <Link to="/privacy" className="auth-signup-link">
                 Privacy Policy
               </Link>
               .

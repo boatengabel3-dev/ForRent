@@ -41,6 +41,9 @@ if (import.meta.env.PROD) {
       checkUpdate()
       window.setInterval(checkUpdate, 60_000)
       window.addEventListener('online', checkUpdate)
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) checkUpdate()
+      })
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') checkUpdate()
       })

@@ -55,7 +55,7 @@ if (import.meta.env.PROD) {
   })
 }
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 45_000 } } })
 
 function MotionShell({ children }: { children: React.ReactNode }) {
   const { reducedMotion } = useAccessibility()

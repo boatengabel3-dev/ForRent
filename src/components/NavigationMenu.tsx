@@ -88,8 +88,15 @@ export function NavigationMenu() {
   }, [loc.pathname])
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    onScroll()
+    let prev = window.scrollY > 24
+    setScrolled(prev)
+    const onScroll = () => {
+      const next = window.scrollY > 24
+      if (next !== prev) {
+        prev = next
+        setScrolled(next)
+      }
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])

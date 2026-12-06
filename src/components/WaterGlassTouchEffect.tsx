@@ -56,9 +56,8 @@ function spawnWaterGlassEffect(target: HTMLElement, clientX?: number, clientY?: 
     Math.max(x, rect.width - x),
     Math.max(y, rect.height - y)
   )
-  const diameter = Math.max(64, Math.ceil(maxRadius * 2.25))
+  const diameter = Math.max(56, Math.ceil(maxRadius * 2))
 
-  const computed = window.getComputedStyle(target)
   const clip = document.createElement('span')
   clip.className = 'wg-ripple-clip'
   clip.setAttribute('aria-hidden', 'true')
@@ -66,12 +65,7 @@ function spawnWaterGlassEffect(target: HTMLElement, clientX?: number, clientY?: 
   clip.style.top = `${rect.top}px`
   clip.style.width = `${rect.width}px`
   clip.style.height = `${rect.height}px`
-  clip.style.borderRadius = computed.borderRadius || '14px'
-
-  const caustic = document.createElement('span')
-  caustic.className = 'wg-water-caustic'
-  caustic.style.setProperty('--wg-x', `${x}px`)
-  caustic.style.setProperty('--wg-y', `${y}px`)
+  clip.style.borderRadius = target.classList.contains('icon-btn') || target.classList.contains('btn') ? '999px' : '14px'
 
   const ringPrimary = document.createElement('span')
   ringPrimary.className = 'wg-water-ring'
@@ -80,30 +74,17 @@ function spawnWaterGlassEffect(target: HTMLElement, clientX?: number, clientY?: 
   ringPrimary.style.width = `${diameter}px`
   ringPrimary.style.height = `${diameter}px`
 
-  const ringSecondary = document.createElement('span')
-  ringSecondary.className = 'wg-water-ring wg-water-ring-2'
-  ringSecondary.style.left = `${x}px`
-  ringSecondary.style.top = `${y}px`
-  ringSecondary.style.width = `${Math.round(diameter * 0.85)}px`
-  ringSecondary.style.height = `${Math.round(diameter * 0.85)}px`
-
-  const sheen = document.createElement('span')
-  sheen.className = 'wg-water-sheen'
-
-  clip.appendChild(caustic)
   clip.appendChild(ringPrimary)
-  clip.appendChild(ringSecondary)
-  clip.appendChild(sheen)
   document.body.appendChild(clip)
 
   target.classList.add('wg-pressing')
   window.setTimeout(() => {
     target.classList.remove('wg-pressing')
-  }, 260)
+  }, 180)
 
   window.setTimeout(() => {
     clip.remove()
-  }, 720)
+  }, 440)
 }
 
 export function WaterGlassTouchEffect() {

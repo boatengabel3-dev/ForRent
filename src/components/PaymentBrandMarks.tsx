@@ -74,6 +74,7 @@ export function GyeNyameCrest({
  */
 export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
   const reduceMotion = useReducedMotion()
+  const staticMode = subtle || reduceMotion
 
   return (
     <div
@@ -84,23 +85,20 @@ export function GyeNyameBackground({ subtle = false }: { subtle?: boolean }) {
       <div className="gye-nyame-centerpiece">
         <div className="gye-nyame-orbit-outer" />
         <div className="gye-nyame-orbit-inner" />
-        {reduceMotion ? (
+        {staticMode ? (
           <GyeNyameSymbol className="gye-nyame-center-img" />
         ) : (
           <motion.div
             className="gye-nyame-float-wrap"
             animate={{
-              rotateY: [-10, 10, -10],
-              rotateX: [4, -4, 4],
-              y: [-6, 6, -6],
-              scale: [0.97, 1.04, 0.97],
+              y: [-4, 4, -4],
+              scale: [0.99, 1.02, 0.99],
             }}
             transition={{
-              duration: 14,
+              duration: 16,
               repeat: Infinity,
               ease: 'easeInOut',
             }}
-            style={{ transformPerspective: 1000 }}
           >
             <GyeNyameSymbol className="gye-nyame-center-img" />
           </motion.div>

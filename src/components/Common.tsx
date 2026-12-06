@@ -50,13 +50,10 @@ export function Skeleton({
   style?: MotionStyle
 }) {
   return (
-    <motion.span
+    <span
       className={`skel ${className}`.trim()}
       aria-hidden
-      initial={{ opacity: 0.55 }}
-      animate={{ opacity: [0.55, 1, 0.55] }}
-      transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-      style={{ width, height, borderRadius: radius, ...style }}
+      style={{ width, height, borderRadius: radius, ...(style as React.CSSProperties) }}
     />
   )
 }
@@ -283,16 +280,10 @@ export function CountUp({ value }: { value: number }) {
 
 export function Kpi({ label, value, icon }: { label: string; value: ReactNode; icon?: ReactNode }) {
   return (
-    <motion.div
-      className="kpi"
-      whileHover={{ y: -5, rotateX: 4, rotateY: -2, scale: 1.02 }}
-      whileTap={{ scale: 0.97, y: 1 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-      style={{ transformPerspective: 900 }}
-    >
+    <div className="kpi">
       <div className="k-label">{icon}{label}</div>
       <div className="k-val">{value}</div>
-    </motion.div>
+    </div>
   )
 }
 

@@ -35,7 +35,6 @@
 }
 .navbar.on-hero .logo,
 .navbar.on-hero .nav-tab,
-.navbar.on-hero .nav-currency-pill,
 .navbar.on-hero .nav-login-link,
 .navbar.on-hero .nav-toggle,
 .navbar.on-hero .nav-icon-btn,
@@ -51,7 +50,6 @@
 .navbar.on-hero .nav-tab.active {
   color: var(--gold);
 }
-.navbar.on-hero .nav-currency-pill,
 .navbar.on-hero .nav-toggle,
 .navbar.on-hero .nav-icon-btn,
 .navbar.on-hero .nav-account-btn,
@@ -93,28 +91,7 @@
   .logo-mark { width: 34px; height: 34px; }
   .nav-tab { padding: 0 .48rem; font-size: .82rem; }
   .nav-actions { gap: .3rem; }
-  .nav-currency-pill { padding: 0 .55rem; font-size: .74rem; }
   .nav-account-name { display: none; }
-}
-.nav-currency-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 0 .75rem;
-  border-radius: 999px;
-  font: 700 .78rem var(--font-ui);
-  letter-spacing: .02em;
-  color: var(--ink-heading);
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  text-decoration: none;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-[data-theme="light"] .nav-currency-pill {
-  background: transparent;
-  border-color: var(--line);
 }
 .nav-login-link { padding: .42rem .7rem; font: 600 .88rem var(--font-ui); color: var(--ink-heading); text-decoration: none; white-space: nowrap; border-radius: 999px; transition: background .15s ease, color .15s ease; }
 .nav-login-link:hover { background: rgba(229, 186, 88, 0.16); }
@@ -657,11 +634,6 @@ main:has(.home-safety-section) + .footer { margin-top: 0; border-top: 0; }
 .auth-liquid-topbar .logo,
 .auth-liquid-shell .logo {
   color: #FFFFFF;
-}
-.auth-liquid-topbar .nav-currency-pill {
-  color: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.42);
-  background: rgba(8, 22, 17, 0.72);
 }
 .auth-liquid-main {
   position: relative;

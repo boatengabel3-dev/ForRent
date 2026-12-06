@@ -346,7 +346,6 @@ export default function Signup() {
       <header className="auth-liquid-topbar">
         <Logo to="/" />
         <div className="row" style={{ gap: '.5rem' }}>
-          <span className="nav-currency-pill">GH₵</span>
           <Link to="/login" className="btn btn-gold btn-sm nav-cta">
             Log In
           </Link>

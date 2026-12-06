@@ -8,7 +8,6 @@ const WATER_GLASS_SELECTOR = [
   '.nav-toggle',
   '.nav-icon-btn',
   '.nav-account-btn',
-  '.nav-currency-pill',
   '.nav-cta',
   '.nav-mobile-link',
   '.nav-account-item',

@@ -232,14 +232,6 @@ export function NavigationMenu() {
 
             {profile ? (
               <>
-                <Link
-                  to="/pay"
-                  className="nav-currency-pill"
-                  title="Access Pass & Ghana Cedis pricing"
-                  aria-label="Ghana Cedis Access Pass"
-                >
-                  GH₵
-                </Link>
 
                 {profile.role === 'admin' && isAdminConsoleAccessible() && (
                   <Link
@@ -367,7 +359,6 @@ export function NavigationMenu() {
               </>
             ) : (
               <>
-                <span className="nav-currency-pill">GH₵</span>
                 <Link className="nav-login-link" to="/login">
                   Login
                 </Link>
@@ -379,23 +370,6 @@ export function NavigationMenu() {
           </div>
 
           <div className="nav-mobile-right">
-            {profile ? (
-              <Link
-                to="/pay"
-                className="nav-currency-pill"
-                style={{ minHeight: 32, padding: '0 .58rem', fontSize: '.72rem' }}
-                aria-label="Ghana Cedis Access Pass"
-              >
-                GH₵
-              </Link>
-            ) : (
-              <span
-                className="nav-currency-pill"
-                style={{ minHeight: 32, padding: '0 .58rem', fontSize: '.72rem' }}
-              >
-                GH₵
-              </span>
-            )}
             <button
               type="button"
               className="nav-toggle"

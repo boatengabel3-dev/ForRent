@@ -1,6 +1,6 @@
 .dash { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; background: var(--bg-page); } @media (max-width: 960px) { .dash { grid-template-columns: 1fr; } }
 .side { position: sticky; top: 0; z-index: 2; height: 100vh; overflow-y: auto; background: var(--forest); color: #F8F5ED; padding: 1.2rem .9rem; display: flex; flex-direction: column; gap: .3rem; border-right: 1px solid var(--line); }
-[data-theme="dark"] .side { background: #091310; }
+[data-theme="dark"] .side { background: #000000; border-right-color: rgba(255, 255, 255, 0.14); }
 .side .logo { color: #fff; margin: .2rem .5rem 1rem; } .side a { display: flex; align-items: center; gap: .7rem; padding: .62rem .8rem; border-radius: var(--r-md); color: rgba(248,245,237,.84); text-decoration: none; font-weight: 600; font-size: .92rem; transition: background .16s ease, transform .16s ease; }
 .side a:hover { background: rgba(255,255,255,.08); color: #fff; transform: translateX(3px); } .side a.active { background: var(--gold); color: var(--forest); }
 .side .spacer { flex: 1; } .side .role-pill { margin: 0 .5rem .6rem; }

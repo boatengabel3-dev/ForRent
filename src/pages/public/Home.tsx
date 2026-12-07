@@ -322,7 +322,7 @@ export default function Home() {
       </section>
 
       {/* Safety & Trust */}
-      <section className="section home-safety-section" style={{ background: 'linear-gradient(180deg, rgba(16, 40, 32, 0.94), #08130F)', color: '#F8F5ED' }}>
+      <section className="section home-safety-section">
         <div className="container">
           <div className="row between" style={{ marginBottom: '1.5rem', gap: '1rem' }}>
             <div>

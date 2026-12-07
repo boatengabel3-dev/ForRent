@@ -22,6 +22,7 @@ const TwiVoiceGuide = lazy(() =>
 )
 const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
+const PlatformGuide = L(() => import('./pages/public/PlatformGuide'))
 const AiChat = L(() => import('./pages/public/AiChat'))
 const ExploreCities = L(() => import('./pages/public/ExploreCities'))
 const Regions = L(() => import('./pages/public/Regions'))
@@ -190,9 +191,10 @@ export default function App() {
           <Route path="reset-password" element={<X k="reset" />} />
           <Route path="auth/callback" element={<X k="callback" />} />
 
-          {/* Pre-login informational pages */}
+          {/* Pre-login & open informational pages */}
           <Route element={<PublicLayout />}>
             <Route path="about" element={pages('about')} />
+            <Route path="guide" element={<PlatformGuide />} />
             <Route path="privacy" element={pages('privacy')} />
             <Route path="terms" element={pages('terms')} />
           </Route>

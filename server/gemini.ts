@@ -31,11 +31,11 @@ export const GHANA_LANGUAGES: LanguageCapability[] = [
     code: 'tw',
     bcp47: 'ak',
     name: 'Twi (Akan)',
-    nativeName: 'Twi / Akan',
+    nativeName: 'Asante Twi (Akan)',
     liveSpeechSupported: false,
     textTranslationSupported: true,
     voiceDictationNote:
-      'AI-assisted Twi understanding and text translation with automatic voice fallback when native dialect audio is unavailable.',
+      'Kumasi Asante Twi orthography (7-vowel ATR), sentence-chunked TTS normalization, and live voice fallback.',
   },
   {
     code: 'gaa',
@@ -75,6 +75,7 @@ export function findLanguage(code?: string): LanguageCapability {
 
 let cachedAi: { key: string; client: GoogleGenAI } | null = null
 let cachedLiveAi: { key: string; client: GoogleGenAI } | null = null
+let cachedTtsAi: { key: string; client: GoogleGenAI } | null = null
 
 export function getAiClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim()
@@ -116,10 +117,32 @@ export function getLiveAiClient(): GoogleGenAI | null {
   return cachedLiveAi.client
 }
 
+// Dedicated v1beta TTS client required for speechMetadata & speechConfig on Gemini 3.8 TTS models.
+export function getTtsAiClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim()
+  if (!apiKey) return null
+  if (!cachedTtsAi || cachedTtsAi.key !== apiKey) {
+    cachedTtsAi = {
+      key: apiKey,
+      client: new GoogleGenAI({
+        apiKey,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+    }
+  }
+  return cachedTtsAi.client
+}
+
 export const AI_MODELS = {
   liveAssistant: 'gemini-4-live',
   liveTranslate: 'gemini-4-live-translate',
   transcribeLive: 'gemini-3.5-transcribe-live',
   transcribeFile: 'gemini-3.5-transcribe',
   textReasoning: 'gemini-4-hydrogen',
+  ttsFlashLite: 'gemini-3.8-flash-lite-tts',
 } as const

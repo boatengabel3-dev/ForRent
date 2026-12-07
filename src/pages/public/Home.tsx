@@ -4,8 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
+  Calendar,
   Eye,
   Flag,
+  HelpCircle,
   LifeBuoy,
   Lock,
   MapPin,
@@ -14,7 +16,7 @@ import {
 import { isConfigured, supabase } from '../../lib/supabase'
 import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
-import { Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
+import { FlyIn, Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
 import { useRegion } from '../../context/RegionContext'
 import {
   TENANT_FEE_FALLBACK,
@@ -34,8 +36,8 @@ const SELECT_CARD =
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } }
 const item = {
-  hidden: { opacity: 0, y: 16 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.48, ease: [0.16, 1, 0.3, 1] } },
 }
 
 const HERO_PILLS = [
@@ -114,6 +116,20 @@ export default function Home() {
 
   const S = stats.data
   const featuredList = previews.data?.length ? previews.data : SHOWCASE_PROPERTIES
+
+  const handleBookClick = (prop: PropertyCardData) => {
+    if (!entitled) {
+      nav(`/pay?property=${encodeURIComponent(prop.id)}&intent=book`, {
+        state: {
+          property: prop,
+          intent: 'book',
+          from: `/properties/${prop.id}?intent=book`,
+        },
+      })
+      return
+    }
+    setBookingProp(prop)
+  }
 
   return (
     <>
@@ -210,38 +226,70 @@ export default function Home() {
       </section>
       <Kente thick />
 
-      {/* Personalized Location Availability Section (shown only when homes exist) */}
-      {selectedRegion && (regionalHomes.isLoading || (regionalHomes.data?.length ?? 0) > 0) && (
-        <section className="section container" style={{ paddingTop: '2.25rem', paddingBottom: '1rem' }}>
-          <div className="row between" style={{ marginBottom: '1.35rem', gap: '1rem' }}>
-            <div>
-              <h2 style={{ marginBottom: '.2rem' }}>Available homes in {selectedRegion}</h2>
-              <p className="muted" style={{ margin: 0 }}>
-                Showing reviewed rental options based on where you are staying.
-              </p>
+      {/* New User Step-by-Step Guide Prompt */}
+      <section className="container" style={{ paddingTop: '1.65rem' }}>
+        <FlyIn direction="up">
+          <div className="home-guide-strip" role="region" aria-label="New user platform and booking guide">
+            <div className="home-guide-copy">
+              <span className="home-guide-icon" aria-hidden="true">
+                <HelpCircle size={22} />
+              </span>
+              <div>
+                <h2 className="home-guide-title">New to ForRent? See how everything works</h2>
+                <p className="home-guide-desc">
+                  Simple step-by-step guide explaining Home, Saved, AI Chat, Alerts, Profile, and
+                  how to book a house visit safely.
+                </p>
+              </div>
             </div>
-            <div className="row">
-              <Link to="/regions" className="btn btn-ghost btn-sm">
-                <MapPin size={15} />
-                Switch region
+            <div className="home-guide-actions">
+              <Link to="/guide" className="btn btn-gold btn-sm">
+                <HelpCircle size={15} />
+                <span>Platform Guide</span>
               </Link>
-              <Link
-                to={`/explore?region=${encodeURIComponent(selectedRegion)}`}
-                className="btn btn-gold btn-sm"
-              >
-                See all in {selectedRegion}
-                <ArrowRight size={15} />
+              <Link to="/guide?tab=booking" className="btn btn-ghost btn-sm">
+                <Calendar size={15} />
+                <span>How Booking Works</span>
               </Link>
             </div>
           </div>
+        </FlyIn>
+      </section>
+
+      {/* Personalized Location Availability Section (shown only when homes exist) */}
+      {selectedRegion && (regionalHomes.isLoading || (regionalHomes.data?.length ?? 0) > 0) && (
+        <section className="section container" style={{ paddingTop: '2.25rem', paddingBottom: '1rem' }}>
+          <FlyIn direction="up" className="row between" >
+            <div className="row between" style={{ width: '100%', marginBottom: '1.35rem', gap: '1rem' }}>
+              <div>
+                <h2 style={{ marginBottom: '.2rem' }}>Available homes in {selectedRegion}</h2>
+                <p className="muted" style={{ margin: 0 }}>
+                  Showing reviewed rental options based on where you are staying.
+                </p>
+              </div>
+              <div className="row">
+                <Link to="/regions" className="btn btn-ghost btn-sm">
+                  <MapPin size={15} />
+                  Switch region
+                </Link>
+                <Link
+                  to={`/explore?region=${encodeURIComponent(selectedRegion)}`}
+                  className="btn btn-gold btn-sm"
+                >
+                  See all in {selectedRegion}
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            </div>
+          </FlyIn>
 
           {regionalHomes.isLoading ? (
             <PropertyCardSkeleton count={3} />
           ) : (
-            <Stagger3DGrid gridKey={`home-region-${selectedRegion}`}>
+            <Stagger3DGrid gridKey={`home-region-${selectedRegion}`} inView>
               {regionalHomes.data!.map((p: any) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
+                  <PropertyCard p={p} onQuickView={handleBookClick} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
@@ -251,26 +299,28 @@ export default function Home() {
 
       {/* Featured Properties Across Ghana */}
       <section className="section container" style={{ paddingTop: '2rem' }}>
-        <div className="row between" style={{ marginBottom: '1.5rem' }}>
-          <div>
-            <h2>{selectedRegion ? 'Featured homes across Ghana' : 'Featured properties'}</h2>
-            <p className="muted" style={{ margin: 0 }}>
-              Reviewed rental homes across Ghana&apos;s cities and regions.
-            </p>
+        <FlyIn direction="up">
+          <div className="row between" style={{ marginBottom: '1.5rem' }}>
+            <div>
+              <h2>{selectedRegion ? 'Featured homes across Ghana' : 'Featured properties'}</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Reviewed rental homes across Ghana&apos;s cities and regions.
+              </p>
+            </div>
+            <Link to="/explore?all=1" className="btn btn-ghost">
+              See all <ArrowRight size={16} />
+            </Link>
           </div>
-          <Link to="/explore?all=1" className="btn btn-ghost">
-            See all <ArrowRight size={16} />
-          </Link>
-        </div>
+        </FlyIn>
 
         <AnimatePresence mode="wait">
           {isConfigured && previews.isLoading ? (
             <PropertyCardSkeleton key="home-feed-skel" count={3} />
           ) : (
-            <Stagger3DGrid gridKey="home-feed-cards">
+            <Stagger3DGrid gridKey="home-feed-cards" inView>
               {featuredList.map((p) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
+                  <PropertyCard p={p} onQuickView={handleBookClick} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
@@ -281,42 +331,55 @@ export default function Home() {
       {/* How It Works */}
       <section className="section" style={{ background: 'var(--bg-subtle)' }}>
         <div className="container">
-          <h2>How it works</h2>
+          <FlyIn direction="up">
+            <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0 }}>How it works</h2>
+              <Link to="/guide" className="btn btn-ghost btn-sm">
+                <HelpCircle size={15} />
+                <span>Open Visual User &amp; Booking Guide</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </FlyIn>
           <div className="grid g2" style={{ marginTop: '1.5rem' }}>
-          <Tilt3DCard intensity={4} lift={-3}>
-            <div className="card" style={{ height: '100%' }}>
-              <h3>For tenants</h3>
-              <div className="steps">
-                {[
-                  'Create an account and choose your Ghana region.',
-                  `Unlock full search access for ${ghs(tFee)} for 30 days.`,
-                  'Inspect homes and connect directly with verified landlords.',
-                ].map((t, i) => (
-                  <div className="step" key={i}>
-                    <span className="step-n">{i + 1}</span>
-                    <p style={{ margin: 0 }}>{t}</p>
+            <FlyIn direction="left" distance={32}>
+              <Tilt3DCard intensity={4} lift={-3}>
+                <div className="card" style={{ height: '100%' }}>
+                  <h3>For tenants</h3>
+                  <div className="steps">
+                    {[
+                      'Create an account and choose your Ghana region.',
+                      `Unlock full search access for ${ghs(tFee)} for 30 days.`,
+                      'Inspect homes and connect directly with verified landlords.',
+                    ].map((t, i) => (
+                      <div className="step" key={i}>
+                        <span className="step-n">{i + 1}</span>
+                        <p style={{ margin: 0 }}>{t}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          </Tilt3DCard>
-          <Tilt3DCard intensity={4} lift={-3}>
-            <div className="card" style={{ height: '100%' }}>
-              <h3>For landlords</h3>
-              <div className="steps">
-                {[
-                  'Register your landlord profile and verify ID.',
-                  `Submit your property and pay ${ghs(lFee)} per listing.`,
-                  'Get approved and receive inquiries directly from tenants.',
-                ].map((t, i) => (
-                  <div className="step" key={i}>
-                    <span className="step-n">{i + 1}</span>
-                    <p style={{ margin: 0 }}>{t}</p>
+                </div>
+              </Tilt3DCard>
+            </FlyIn>
+            <FlyIn direction="right" distance={32} delay={0.08}>
+              <Tilt3DCard intensity={4} lift={-3}>
+                <div className="card" style={{ height: '100%' }}>
+                  <h3>For landlords</h3>
+                  <div className="steps">
+                    {[
+                      'Register your landlord profile and verify ID.',
+                      `Submit your property and pay ${ghs(lFee)} per listing.`,
+                      'Get approved and receive inquiries directly from tenants.',
+                    ].map((t, i) => (
+                      <div className="step" key={i}>
+                        <span className="step-n">{i + 1}</span>
+                        <p style={{ margin: 0 }}>{t}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          </Tilt3DCard>
+                </div>
+              </Tilt3DCard>
+            </FlyIn>
           </div>
         </div>
       </section>
@@ -324,18 +387,20 @@ export default function Home() {
       {/* Safety & Trust */}
       <section className="section home-safety-section">
         <div className="container">
-          <div className="row between" style={{ marginBottom: '1.5rem', gap: '1rem' }}>
-            <div>
-              <h2 style={{ color: '#fff', marginBottom: '.25rem' }}>What we do to keep renting safer</h2>
-              <p style={{ color: 'rgba(248,245,237,.76)', margin: 0 }}>
-                Built-in verification, transparent Ghana Cedis fees, and nationwide coverage.
-              </p>
+          <FlyIn direction="up">
+            <div className="row between" style={{ marginBottom: '1.5rem', gap: '1rem' }}>
+              <div>
+                <h2 style={{ color: '#fff', marginBottom: '.25rem' }}>What we do to keep renting safer</h2>
+                <p style={{ color: 'rgba(248,245,237,.76)', margin: 0 }}>
+                  Built-in verification, transparent Ghana Cedis fees, and nationwide coverage.
+                </p>
+              </div>
+              <Link to="/about" className="btn btn-ghost btn-sm" style={{ color: '#F8F5ED', borderColor: 'rgba(255,255,255,.24)' }}>
+                How we protect renters <ArrowRight size={15} />
+              </Link>
             </div>
-            <Link to="/about" className="btn btn-ghost btn-sm" style={{ color: '#F8F5ED', borderColor: 'rgba(255,255,255,.24)' }}>
-              How we protect renters <ArrowRight size={15} />
-            </Link>
-          </div>
-          <div className="grid g3">
+          </FlyIn>
+          <Stagger3DGrid gridKey="home-safety-grid" className="grid g3" inView>
             {[
               [
                 ShieldCheck,
@@ -368,25 +433,26 @@ export default function Home() {
                 'Questions about a payment, viewing, or listing? Reach our support desk anytime from Contact.',
               ],
             ].map(([Icon, t, d]: any) => (
-              <div
-                key={t}
-                className="card"
-                style={{
-                  background: 'rgba(255,255,255,.06)',
-                  border: '1px solid rgba(255,255,255,.14)',
-                  color: '#fff',
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '.55rem',
-                }}
-              >
-                <Icon color="#E5BA58" size={24} />
-                <h3 style={{ color: '#fff', margin: '.2rem 0 0' }}>{t}</h3>
-                <p style={{ color: 'rgba(248,245,237,.82)', margin: 0 }}>{d}</p>
-              </div>
+              <Stagger3DItem key={t}>
+                <div
+                  className="card"
+                  style={{
+                    background: 'rgba(255,255,255,.06)',
+                    border: '1px solid rgba(255,255,255,.14)',
+                    color: '#fff',
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '.55rem',
+                  }}
+                >
+                  <Icon color="#E5BA58" size={24} />
+                  <h3 style={{ color: '#fff', margin: '.2rem 0 0' }}>{t}</h3>
+                  <p style={{ color: 'rgba(248,245,237,.82)', margin: 0 }}>{d}</p>
+                </div>
+              </Stagger3DItem>
             ))}
-          </div>
+          </Stagger3DGrid>
         </div>
       </section>
 

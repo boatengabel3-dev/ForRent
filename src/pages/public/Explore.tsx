@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -15,13 +15,13 @@ import {
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useEntitled } from '../../lib/hooks'
 import { useAccessibility } from '../../context/AccessibilityContext'
-import { useRegion } from '../../context/RegionContext'
+import { canonicalRegionName, useRegion } from '../../context/RegionContext'
 import { apiJson } from '../../lib/aiClient'
 import { cityCoordsFor, haversineKm } from '../../lib/format'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { Empty, Pager, PropertyCardSkeleton, Skeleton } from '../../components/Common'
-import { Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
+import { FlyIn, Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
 import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
 import type { PropertyCardData } from '../../lib/types'
@@ -39,9 +39,10 @@ const SELECT =
   'id,title,property_type,region,city,neighbourhood,monthly_rent,utilities_note,latitude,longitude,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
 
 export default function Explore({ embedded }: { embedded?: boolean }) {
+  const nav = useNavigate()
   const { entitled, loading } = useEntitled()
   const { language } = useAccessibility()
-  const { selectedRegion, regionCounts } = useRegion()
+  const { selectedRegion, regionCounts, selectRegion } = useRegion()
   const [sp, setSp] = useSearchParams()
   const [page, setPage] = useState(0)
   const [viewMode, setViewMode] = useState<'list' | 'map'>(() =>
@@ -61,14 +62,14 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const [pendingVoiceFilters, setPendingVoiceFilters] = useState<Record<string, any> | null>(null)
   const [bookingProp, setBookingProp] = useState<PropertyCardData | null>(null)
 
-  const canFilterAll = entitled || !isConfigured
+  const canFilterAll = true
 
   const g = (k: string) => sp.get(k) ?? ''
   const viewingAllGhana = g('all') === '1'
   const effectiveRegion = sp.has('region')
-    ? g('region')
+    ? canonicalRegionName(g('region'))
     : !viewingAllGhana && !g('city') && selectedRegion
-      ? selectedRegion
+      ? canonicalRegionName(selectedRegion)
       : ''
 
   useEffect(() => {
@@ -78,8 +79,18 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp)
     v ? n.set(k, v) : n.delete(k)
-    if (k === 'region' && !v) n.set('all', '1')
-    if (k === 'region' && v) n.delete('all')
+    if (k === 'region') {
+      const canonical = canonicalRegionName(v)
+      if (!canonical) {
+        n.delete('region')
+        n.set('all', '1')
+        selectRegion('')
+      } else {
+        n.set('region', canonical)
+        n.delete('all')
+        selectRegion(canonical)
+      }
+    }
     setSp(n, { replace: true })
     setPage(0)
   }
@@ -144,10 +155,10 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   })
 
   const previews = useQuery({
-    queryKey: ['previews', 12],
+    queryKey: ['previews', 50],
     enabled: isConfigured && !entitled && !loading,
     queryFn: async () =>
-      ((await supabase.rpc('get_property_previews', { p_limit: 12 })).data ?? []) as any[],
+      ((await supabase.rpc('get_property_previews', { p_limit: 50 })).data ?? []) as any[],
   })
 
   const previewSource =
@@ -158,7 +169,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       previewSource.filter(
         (p: any) =>
           (!g('city') || p.city.toLowerCase().includes(g('city').toLowerCase())) &&
-          (!effectiveRegion || p.region === effectiveRegion) &&
+          (!effectiveRegion || canonicalRegionName(p.region) === effectiveRegion) &&
           (!g('district') ||
             String(p.district ?? '')
               .toLowerCase()
@@ -351,6 +362,20 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     ? regionCounts[effectiveRegion] ?? totalMatches
     : totalMatches
 
+  const handleBookClick = (prop: PropertyCardData) => {
+    if (!entitled) {
+      nav(`/pay?property=${encodeURIComponent(prop.id)}&intent=book`, {
+        state: {
+          property: prop,
+          intent: 'book',
+          from: `/properties/${prop.id}?intent=book`,
+        },
+      })
+      return
+    }
+    setBookingProp(prop)
+  }
+
   const body = (
     <>
       {!embedded && (
@@ -361,39 +386,41 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         </nav>
       )}
 
-      <div className="row between" style={{ marginBottom: '1rem', gap: '.75rem' }}>
-        <div>
-          <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.55rem)', marginBottom: '.2rem' }}>
-            {embedded ? 'Find a house' : 'Explore properties'}
-          </h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {busy
-              ? 'Loading homes…'
-              : `${totalMatches} reviewed rental ${totalMatches === 1 ? 'home' : 'homes'} ${
-                  effectiveRegion ? `in ${effectiveRegion}` : 'across all 16 regions of Ghana'
-                }`}
-          </p>
-        </div>
+      <FlyIn immediate direction="up">
+        <div className="row between" style={{ marginBottom: '1rem', gap: '.75rem' }}>
+          <div>
+            <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.55rem)', marginBottom: '.2rem' }}>
+              {embedded ? 'Find a house' : 'Explore properties'}
+            </h1>
+            <p className="muted" style={{ margin: 0 }}>
+              {busy
+                ? 'Loading homes…'
+                : `${totalMatches} reviewed rental ${totalMatches === 1 ? 'home' : 'homes'} ${
+                    effectiveRegion ? `in ${effectiveRegion}` : 'across all 16 regions of Ghana'
+                  }`}
+            </p>
+          </div>
 
-        <div className="segmented-tabs" role="group" aria-label="Switch result layout">
-          <button
-            type="button"
-            className={`seg-tab${viewMode === 'list' ? ' active' : ''}`}
-            onClick={() => setViewMode('list')}
-            aria-pressed={viewMode === 'list'}
-          >
-            <List size={15} /> List
-          </button>
-          <button
-            type="button"
-            className={`seg-tab${viewMode === 'map' ? ' active' : ''}`}
-            onClick={() => setViewMode('map')}
-            aria-pressed={viewMode === 'map'}
-          >
-            <MapIcon size={15} /> Map
-          </button>
+          <div className="segmented-tabs" role="group" aria-label="Switch result layout">
+            <button
+              type="button"
+              className={`seg-tab${viewMode === 'list' ? ' active' : ''}`}
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+            >
+              <List size={15} /> List
+            </button>
+            <button
+              type="button"
+              className={`seg-tab${viewMode === 'map' ? ' active' : ''}`}
+              onClick={() => setViewMode('map')}
+              aria-pressed={viewMode === 'map'}
+            >
+              <MapIcon size={15} /> Map
+            </button>
+          </div>
         </div>
-      </div>
+      </FlyIn>
 
       {/* Quick Horizontal Pill Filters */}
       <div className="filter-pills-row" style={{ marginBottom: '.85rem' }}>
@@ -792,7 +819,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
                 properties={rows}
                 landmarkCenter={landmarkCenter}
                 onLandmarkChange={setLandmarkCenter}
-                onBookViewing={(prop) => setBookingProp(prop)}
+                onBookViewing={handleBookClick}
               />
             </Suspense>
           </div>
@@ -807,7 +834,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             >
               {rows.map((p: any) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} onQuickView={(prop) => setBookingProp(prop)} />
+                  <PropertyCard p={p} onQuickView={handleBookClick} />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>

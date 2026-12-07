@@ -6,7 +6,7 @@ import { FEATURED_CITIES } from '../../lib/constants'
 import { getCityImage } from '../../lib/media'
 import { useAuth } from '../../context/AuthContext'
 import { useRegion } from '../../context/RegionContext'
-import { Tilt3DCard } from '../../components/Motion3D'
+import { FlyIn, Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
 import { PageMeta } from '../../components/MetadataManager'
 
 export default function ExploreCities() {
@@ -32,7 +32,7 @@ export default function ExploreCities() {
 
   const pickCity = (city: string, region: string) => {
     selectRegion(region)
-    nav(`/explore?city=${encodeURIComponent(city)}`, { replace: true })
+    nav(`/explore?city=${encodeURIComponent(city)}&region=${encodeURIComponent(region)}`, { replace: true })
   }
 
   const continueHome = () => {
@@ -57,62 +57,66 @@ export default function ExploreCities() {
         description="Browse reviewed neighbourhoods across Ghana or switch between all 16 regions."
       />
 
-      <header className="regions-page-head">
-        <span className="regions-kicker">
-          Ghana Cities{firstName ? ` · Akwaaba, ${firstName}` : ''}
-        </span>
-        <h1 style={{ marginBottom: '.2rem' }}>Explore by city</h1>
-        <p className="muted" style={{ maxWidth: '54ch', margin: 0 }}>
-          Browse reviewed neighbourhoods across Ghana or switch between all 16 regions.
-        </p>
-        <div className="row" style={{ gap: '.6rem', marginTop: '.65rem', flexWrap: 'wrap' }}>
-          <Link to="/regions" className="btn btn-ghost btn-sm">
-            <MapPin size={15} />
-            View all 16 regions
-          </Link>
-          <button
-            type="button"
-            className="btn btn-gold btn-sm"
-            onClick={continueHome}
-          >
-            Browse all of Ghana
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </header>
+      <FlyIn immediate direction="up">
+        <header className="regions-page-head">
+          <span className="regions-kicker">
+            Ghana Cities{firstName ? ` · Akwaaba, ${firstName}` : ''}
+          </span>
+          <h1 style={{ marginBottom: '.2rem' }}>Explore by city</h1>
+          <p className="muted" style={{ maxWidth: '54ch', margin: 0 }}>
+            Browse reviewed neighbourhoods across Ghana or switch between all 16 regions.
+          </p>
+          <div className="row" style={{ gap: '.6rem', marginTop: '.65rem', flexWrap: 'wrap' }}>
+            <Link to="/regions" className="btn btn-ghost btn-sm">
+              <MapPin size={15} />
+              View all 16 regions
+            </Link>
+            <button
+              type="button"
+              className="btn btn-gold btn-sm"
+              onClick={continueHome}
+            >
+              Browse all of Ghana
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </header>
+      </FlyIn>
 
-      <div className="loc-grid">
+      <Stagger3DGrid gridKey="explore-cities" className="loc-grid">
         {FEATURED_CITIES.map((c) => {
           const cnt = countFor(c.city)
           return (
-            <Tilt3DCard key={c.city} intensity={6} lift={-4}>
-              <button
-                type="button"
-                className="loc-tile"
-                style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => pickCity(c.city, c.region)}
-              >
-                <img
-                  className="loc-tile-img"
-                  src={getCityImage(c.city)}
-                  alt={`${c.city} rental neighbourhood`}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="loc-tile-scrim" />
-                <div className="loc-tile-body">
-                  <strong>{c.city}</strong>
-                  <span>
-                    {isConfigured && cnt > 0
-                      ? `${cnt} ${cnt === 1 ? 'listing' : 'listings'}`
-                      : c.region}
-                  </span>
-                </div>
-              </button>
-            </Tilt3DCard>
+            <Stagger3DItem key={c.city}>
+              <Tilt3DCard intensity={6} lift={-4}>
+                <button
+                  type="button"
+                  className="loc-tile"
+                  style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
+                  onClick={() => pickCity(c.city, c.region)}
+                >
+                  <img
+                    className="loc-tile-img"
+                    src={getCityImage(c.city)}
+                    alt={`${c.city} rental neighbourhood`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="loc-tile-scrim" />
+                  <div className="loc-tile-body">
+                    <strong>{c.city}</strong>
+                    <span>
+                      {isConfigured && cnt > 0
+                        ? `${cnt} ${cnt === 1 ? 'listing' : 'listings'}`
+                        : c.region}
+                    </span>
+                  </div>
+                </button>
+              </Tilt3DCard>
+            </Stagger3DItem>
           )
         })}
-      </div>
+      </Stagger3DGrid>
     </div>
   )
 }

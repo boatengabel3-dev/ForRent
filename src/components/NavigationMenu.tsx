@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Compass,
+  HelpCircle,
   Home as HomeIcon,
   Lightbulb,
   LogOut,
@@ -339,6 +340,15 @@ export function NavigationMenu() {
                           <Mic size={16} />
                           <span>ForRent AI · Twi Guide</span>
                         </Link>
+                        <Link
+                          to="/guide"
+                          className="nav-account-item"
+                          role="menuitem"
+                          onClick={() => setAccountOpen(false)}
+                        >
+                          <HelpCircle size={16} />
+                          <span>User &amp; Booking Guide</span>
+                        </Link>
                         {profile.role !== 'admin' && (
                           <Link to="/pay" className="nav-account-item" role="menuitem">
                             <ClipboardCheck size={16} />
@@ -470,6 +480,17 @@ export function NavigationMenu() {
                     </span>
                     <ChevronRight size={16} opacity={0.5} />
                   </Link>
+                  <NavLink
+                    to="/guide"
+                    className={({ isActive }) => `nav-mobile-link${isActive ? ' active' : ''}`}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <span className="row" style={{ gap: '.6rem' }}>
+                      <HelpCircle size={17} />
+                      <span>User &amp; Booking Guide</span>
+                    </span>
+                    <ChevronRight size={16} opacity={0.5} />
+                  </NavLink>
 
                   {profile.role === 'admin' && isAdminConsoleAccessible() && (
                     <Link
@@ -494,6 +515,14 @@ export function NavigationMenu() {
                     onClick={() => setDrawerOpen(false)}
                   >
                     <span>Welcome</span>
+                    <ChevronRight size={16} opacity={0.5} />
+                  </NavLink>
+                  <NavLink
+                    to="/guide"
+                    className={({ isActive }) => `nav-mobile-link${isActive ? ' active' : ''}`}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <span>User &amp; Booking Guide</span>
                     <ChevronRight size={16} opacity={0.5} />
                   </NavLink>
                   <NavLink

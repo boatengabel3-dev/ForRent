@@ -103,6 +103,7 @@ export default function PaymentCallback() {
   const ok = r?.status === 'successful'
   const failed = r && ['failed', 'abandoned'].includes(r.status ?? '')
   const savedDest = typeof window !== 'undefined' ? localStorage.getItem('forrent_after_pay') : null
+  const hasPropertyReturn = Boolean(savedDest && savedDest.startsWith('/properties/'))
   const home =
     r?.payment_type === 'property_listing'
       ? '/landlord/properties'
@@ -276,7 +277,11 @@ export default function PaymentCallback() {
                 >
                   <Link className="btn btn-gold btn-block" to={home} onClick={clearSaved}>
                     <ShieldCheck size={17} />
-                    {r?.payment_type === 'property_listing' ? 'View my properties' : 'Enter ForRent Website'}
+                    {r?.payment_type === 'property_listing'
+                      ? 'View my properties'
+                      : hasPropertyReturn
+                        ? 'Continue to Property'
+                        : 'Enter ForRent Website'}
                     <ArrowRight size={17} />
                   </Link>
                 </motion.div>

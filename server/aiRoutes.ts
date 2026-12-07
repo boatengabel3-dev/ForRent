@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import { Type } from '@google/genai'
-import { AI_MODELS, findLanguage, getAiClient, GHANA_LANGUAGES } from './gemini'
+import { AI_MODELS, findLanguage, getAiClient, getTtsAiClient, GHANA_LANGUAGES } from './gemini'
 import { checkRateLimit, getCallerFromRequest, isSupabaseConfiguredOnServer } from './auth'
 import { isRestrictedRequestHost } from './hostGuard'
 import { queryAiMetrics, recordAiEvent } from './usageStore'
+import { ASANTE_TWI_SYSTEM_PROMPT, normalizeTwiForTts, splitTwiSentences } from '../src/lib/twiNlp'
 
 export const aiRouter = Router()
 
@@ -72,8 +73,172 @@ aiRouter.get('/ai/capabilities', (_req, res) => {
       voiceSearch: aiConfigured,
       searchGrounding: aiConfigured,
       mapsGrounding: aiConfigured,
+      twiTtsStreaming: aiConfigured,
     },
   })
+})
+
+aiRouter.post('/twi-tts-payload', (req, res) => {
+  const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+  const useSsml = req.body?.use_ssml === undefined ? true : Boolean(req.body.use_ssml)
+
+  if (!rawText) {
+    return res.status(400).json({ error: "Missing 'text' field" })
+  }
+  if (rawText.length > 5000) {
+    return res.status(400).json({ error: 'Text exceeds 5000 character limit.' })
+  }
+
+  const sentences = splitTwiSentences(rawText)
+  const payloadText = normalizeTwiForTts(rawText, useSsml)
+  const plainText = normalizeTwiForTts(rawText, false)
+
+  return res.json({
+    format: useSsml ? 'ssml' : 'plain',
+    tts_input: payloadText,
+    plain_input: plainText,
+    sentences: sentences.map((unit) => ({
+      original: unit,
+      tts_input: normalizeTwiForTts(unit, useSsml),
+      plain_input: normalizeTwiForTts(unit, false),
+    })),
+  })
+})
+
+aiRouter.post('/twi-tts/stream', async (req, res) => {
+  const t0 = Date.now()
+  if (!checkRateLimit(req.ip || 'unknown', 40)) {
+    return res.status(429).json({ error: 'Too many Twi audio requests. Please wait a moment.' })
+  }
+
+  const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+  const useSsml = req.body?.use_ssml === undefined ? true : Boolean(req.body.use_ssml)
+
+  if (!rawText) {
+    return res.status(400).json({ error: "Missing 'text' field" })
+  }
+  if (rawText.length > 3200) {
+    return res.status(400).json({ error: 'Text must be under 3200 characters.' })
+  }
+
+  const sentences = splitTwiSentences(rawText, 240)
+  const plainSentences = sentences.map((s) => normalizeTwiForTts(s, false))
+
+  const ttsAi = getTtsAiClient()
+  if (!ttsAi) {
+    return res.status(503).json({
+      error: 'Gemini TTS service is not configured on the server (missing GEMINI_API_KEY).',
+      fallback: 'browser_speech',
+      sentences: plainSentences,
+    })
+  }
+
+  const caller = await getCallerFromRequest(req)
+  let clientClosed = false
+  req.on('close', () => {
+    clientClosed = true
+  })
+
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-cache, no-transform')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.flushHeaders?.()
+
+  const writeFrame = (frame: unknown) => {
+    if (!clientClosed && !res.writableEnded) {
+      res.write(`${JSON.stringify(frame)}\n`)
+    }
+  }
+
+  writeFrame({
+    type: 'meta',
+    format: useSsml ? 'ssml' : 'plain',
+    total: sentences.length,
+    sentences: plainSentences,
+  })
+
+  try {
+    for (let i = 0; i < sentences.length; i++) {
+      if (clientClosed) break
+      const unit = sentences[i]
+      const spokenPlain = normalizeTwiForTts(unit, false)
+      const ttsInput = normalizeTwiForTts(unit, useSsml)
+
+      writeFrame({
+        type: 'sentence_start',
+        index: i,
+        total: sentences.length,
+        sentence: unit,
+        plain: spokenPlain,
+        tts_input: ttsInput,
+      })
+
+      const stream = await ttsAi.models.generateContentStream({
+        model: AI_MODELS.ttsFlashLite,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: ttsInput,
+                speechMetadata: {
+                  style: 'Warm, melodic native Kumasi Asante Twi speaker from Ghana with natural high-low tonal contours, clear e/ɛ and o/ɔ vowel harmony, and measured breathing pauses.',
+                },
+              } as any,
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Kore' },
+            },
+          },
+        },
+      })
+
+      for await (const chunk of stream) {
+        if (clientClosed) break
+        const data = chunk.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
+        if (data) {
+          writeFrame({
+            type: 'audio',
+            index: i,
+            mimeType: 'audio/l16;rate=24000',
+            data,
+          })
+        }
+      }
+    }
+
+    recordAiEvent({
+      feature: 'voice_assistant',
+      status: 'success',
+      userRole: caller?.role || 'guest',
+      language: 'tw',
+      latencyMs: Date.now() - t0,
+      detail: 'twi-tts-stream',
+    })
+
+    writeFrame({ type: 'done' })
+    res.end()
+  } catch (err: any) {
+    recordAiEvent({
+      feature: 'voice_assistant',
+      status: 'error',
+      userRole: caller?.role || 'guest',
+      language: 'tw',
+      latencyMs: Date.now() - t0,
+      detail: err?.message || 'twi-tts-stream failed',
+    })
+    writeFrame({
+      type: 'error',
+      message: err?.message || 'Gemini Twi speech stream could not complete.',
+      fallback: 'browser_speech',
+    })
+    res.end()
+  }
 })
 
 aiRouter.post('/ai/voice-search', async (req, res) => {
@@ -283,9 +448,13 @@ aiRouter.post('/ai/translate', async (req, res) => {
   const targetLang = findLanguage(targetLangCode)
 
   try {
+    const twiGuidance =
+      targetLang.code === 'tw'
+        ? `\n${ASANTE_TWI_SYSTEM_PROMPT}\nUse Kumasi Asante Twi orthography (strict e/ɛ, o/ɔ ATR harmony, ky/gy/ny/hy/tw/dw/hw digraphs, -eɛ/-oɔ suffixes) and natural idiomatic flow.`
+        : ''
     const response = await ai.models.generateContent({
       model: AI_MODELS.textReasoning,
-      contents: `Translate the following ${contextLabel} into ${targetLang.name} (${targetLang.nativeName}) for a Ghanaian rental marketplace user.
+      contents: `Translate the following ${contextLabel} into ${targetLang.name} (${targetLang.nativeName}) for a Ghanaian rental marketplace user.${twiGuidance}
 
 CRITICAL INTEGRITY RULES:
 1. Preserve ALL numbers, rental prices (e.g., GHS / GH₵ amounts), advance payment months, agency fees, room/bathroom/toilet counts, dates, street names, neighbourhoods, and utility meter terms EXACTLY without changing or inventing any terms.
@@ -439,10 +608,14 @@ aiRouter.post('/ai/search-assistant', async (req, res) => {
   const lang = findLanguage(languageCode)
 
   try {
+    const twiAssistantNote =
+      lang.code === 'tw'
+        ? `\n${ASANTE_TWI_SYSTEM_PROMPT}\nKeep spoken-style clarity with natural commas, accurate 7-vowel ATR harmony (e/ɛ, o/ɔ), and clean Asante Twi prose.`
+        : ''
     const response = await ai.models.generateContent({
       model: AI_MODELS.textReasoning,
       contents: `You are the ForRent Ghana rental helper answering a general question using verified public information.
-Language requested: ${lang.name} (if local Ghanaian dialect, answer clearly in simple ${lang.name} with key English terms in parentheses for accuracy).
+Language requested: ${lang.name} (${lang.nativeName}).${twiAssistantNote}
 Question: "${question}"
 
 Strict truthfulness rules:

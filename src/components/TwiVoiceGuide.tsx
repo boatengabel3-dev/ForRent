@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
 import { buildWsUrl } from '../lib/aiClient'
 import { MicPcmStreamer, PcmAudioPlayer, isLiveAudioSupported } from '../lib/audioStream'
+import { TwiSpeechController } from '../lib/twiSpeechPlayer'
 import { REGIONS } from '../lib/constants'
 import { ghs } from '../lib/format'
 import { SHOWCASE_PROPERTIES } from '../lib/media'
@@ -149,6 +150,7 @@ export function TwiVoiceGuide() {
   const lastNavKeyRef = useRef(`${loc.pathname}${loc.search}`)
   const lastWakeAtRef = useRef(0)
   const threadEndRef = useRef<HTMLDivElement | null>(null)
+  const twiSpeechRef = useRef<TwiSpeechController | null>(null)
 
   wakeEnabledRef.current = wakeEnabled
   liveStatusRef.current = liveStatus
@@ -189,6 +191,7 @@ export function TwiVoiceGuide() {
   }, [isVisible])
 
   const stopBrowserSpeech = useCallback(() => {
+    twiSpeechRef.current?.stop()
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()
     }
@@ -197,16 +200,10 @@ export function TwiVoiceGuide() {
   const speakBrowserTwi = useCallback(
     (text: string, showCards?: boolean) => {
       addEntry('assistant', text, showCards)
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-      try {
-        window.speechSynthesis.cancel()
-        const utter = new SpeechSynthesisUtterance(text)
-        utter.lang = 'en-GH'
-        utter.rate = 0.94
-        window.speechSynthesis.speak(utter)
-      } catch {
-        // ignore speechSynthesis failure
+      if (!twiSpeechRef.current) {
+        twiSpeechRef.current = new TwiSpeechController()
       }
+      void twiSpeechRef.current.speak(text)
     },
     [addEntry]
   )

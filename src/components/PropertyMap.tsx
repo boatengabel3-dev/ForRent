@@ -738,12 +738,18 @@ export function ExplorePropertyMap({
   )
 }
 
-export function PropertyDetailMap({ p }: { p: any }) {
+export function PropertyDetailMap({
+  p,
+  onUnlockLocation,
+}: {
+  p: any
+  onUnlockLocation?: () => void
+}) {
   const { setMapsQuotaIssue } = useAccessibility()
   const exact = p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
   const fallback = cityCoordsFor(p.city)
-  const targetLat = exact ? Number(p.latitude) : fallback?.lat ?? ACCRA_DEFAULT.lat
-  const targetLng = exact ? Number(p.longitude) : fallback?.lng ?? ACCRA_DEFAULT.lng
+  const targetLat = p.entitled && exact ? Number(p.latitude) : fallback?.lat ?? ACCRA_DEFAULT.lat
+  const targetLng = p.entitled && exact ? Number(p.longitude) : fallback?.lng ?? ACCRA_DEFAULT.lng
   const isApprox = !exact || !p.entitled
 
   const [commuteTarget, setCommuteTarget] = useState<{
@@ -789,24 +795,30 @@ export function PropertyDetailMap({ p }: { p: any }) {
 
   return (
     <div className="stack">
-      <div className="row between">
+      <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
         <div>
           <h3 style={{ margin: 0 }}>Location & Commute in Ghana</h3>
           <p className="small muted" style={{ margin: '.15rem 0 0' }}>
             {isApprox
-              ? `Approximate area centred on ${[p.neighbourhood, p.city].filter(Boolean).join(', ') || 'Ghana'} — exact coordinates are shown only when supplied by the landlord and unlocked.`
+              ? `Approximate area centred on ${[p.neighbourhood, p.city].filter(Boolean).join(', ') || 'Ghana'} — unlock your Access Pass to view the exact house pin and directions.`
               : 'Pinned property location.'}
           </p>
         </div>
-        <a
-          className="btn btn-ghost btn-sm"
-          href={externalDirectionsUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Navigation size={14} /> Open directions
-          <ExternalLink size={12} />
-        </a>
+        {!p.entitled && onUnlockLocation ? (
+          <button type="button" className="btn btn-gold btn-sm" onClick={onUnlockLocation}>
+            <MapPin size={14} /> Access Exact Location
+          </button>
+        ) : (
+          <a
+            className="btn btn-ghost btn-sm"
+            href={externalDirectionsUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Navigation size={14} /> Open directions
+            <ExternalLink size={12} />
+          </a>
+        )}
       </div>
 
       {MAPS_API_KEY ? (

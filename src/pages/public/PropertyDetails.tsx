@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Bath,
@@ -10,6 +10,7 @@ import {
   Flag,
   Heart,
   Home,
+  Lock,
   MapPin,
   Phone,
   ShieldAlert,
@@ -17,8 +18,9 @@ import {
 } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { errMsg, useSavedIds } from '../../lib/hooks'
+import { errMsg, useEntitled, useSavedIds } from '../../lib/hooks'
 import { Badge, Empty, Modal, PropertyDetailSkeleton, Skeleton } from '../../components/Common'
+import { FlyIn } from '../../components/Motion3D'
 import { PageMeta } from '../../components/MetadataManager'
 import { TranslatePanel } from '../../components/TranslatePanel'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
@@ -43,7 +45,10 @@ const ViewingBookingSheet = lazy(() =>
 
 export default function PropertyDetails() {
   const { id } = useParams()
+  const nav = useNavigate()
+  const [sp, setSp] = useSearchParams()
   const { profile } = useAuth()
+  const { entitled } = useEntitled()
   const toast = useToast()
   const { ids, toggle } = useSavedIds()
   const [i, setI] = useState(0)
@@ -53,7 +58,7 @@ export default function PropertyDetails() {
 
   const showcase = findShowcaseProperty(id)
   const q = useQuery({
-    queryKey: ['property', id, profile?.id],
+    queryKey: ['property', id, profile?.id, entitled],
     enabled: isConfigured && Boolean(id) && !showcase,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_property_detail', { p_id: id })
@@ -68,8 +73,26 @@ export default function PropertyDetails() {
     }
   }, [id, showcase])
 
+  const p = showcase ? { ...showcase, entitled } : q.data
+  const isOwner = Boolean(p && profile?.id && profile.id === p.landlord_id)
+  const canAccessProtected = Boolean(
+    p && (profile?.role === 'admin' || isOwner || entitled || (isConfigured && p.entitled)),
+  )
+
+  useEffect(() => {
+    const intent = sp.get('intent')
+    if (!p || !intent || !canAccessProtected) return
+    if (intent === 'book') setBookingOpen(true)
+    else if (intent === 'contact') setContactOpen(true)
+    else if (intent === 'location') {
+      document.getElementById('property-location')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    const next = new URLSearchParams(sp)
+    next.delete('intent')
+    setSp(next, { replace: true })
+  }, [p?.id, canAccessProtected, sp, setSp])
+
   if (!showcase && q.isLoading) return <PropertyDetailSkeleton />
-  const p = showcase ? { ...showcase, entitled: true } : q.data
   if (!p) {
     return (
       <div className="container section">
@@ -84,9 +107,7 @@ export default function PropertyDetails() {
   }
 
   const imgs: { id: string; image_url: string }[] = p.images ?? []
-  const isOwner = profile?.id && profile.id === p.landlord_id
   const saved = ids.includes(p.id)
-  const canOpenContact = Boolean(showcase || p.entitled || !isConfigured)
   const period = extractRentPeriod(p)
   const periodUnit = rentPeriodUnit(period)
   const utilitiesText = cleanUtilitiesNote(p.utilities_note)
@@ -101,6 +122,34 @@ export default function PropertyDetails() {
     .filter(Boolean)
     .join('\n\n')
 
+  const goPayForAction = (intent: 'book' | 'contact' | 'location') => {
+    nav(`/pay?property=${encodeURIComponent(p.id)}&intent=${intent}`, {
+      state: {
+        from: `/properties/${p.id}?intent=${intent}`,
+        intent,
+        property: {
+          id: p.id,
+          title: p.title,
+          property_type: p.property_type,
+          region: p.region,
+          city: p.city,
+          neighbourhood: p.neighbourhood,
+          monthly_rent: p.monthly_rent,
+          rent_period: period,
+          advance_months: p.advance_months,
+          agency_fee: p.agency_fee,
+          utilities_note: p.utilities_note,
+          bedrooms: p.bedrooms,
+          bathrooms: p.bathrooms,
+          furnished: p.furnished,
+          availability_status: p.availability_status,
+          landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
+          cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
+        },
+      },
+    })
+  }
+
   return (
     <div className="container section">
       <PageMeta
@@ -108,7 +157,7 @@ export default function PropertyDetails() {
         description={`${typeLabel(p.property_type)} in ${fullLocation} for ${ghs(p.monthly_rent)} / ${periodUnit} on ForRent.`}
       />
       <div className="detail-layout">
-        <div className="stack">
+        <FlyIn immediate direction="up" className="stack">
           <div className="gallery">
             <div className="gallery-main">
               {imgs.length ? (
@@ -173,11 +222,22 @@ export default function PropertyDetails() {
               {p.is_seed && <Badge>Sample listing</Badge>}
             </div>
             <h1 style={{ fontSize: 'clamp(1.8rem,4vw,2.6rem)', marginTop: '.6rem' }}>{p.title}</h1>
-            <p className="muted row" style={{ gap: '.3rem' }}>
-              <MapPin size={16} />
-              {p.entitled && p.address ? `${p.address}, ` : ''}
-              {fullLocation}
-            </p>
+            <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <p className="muted row" style={{ gap: '.3rem', margin: 0 }}>
+                <MapPin size={16} />
+                {canAccessProtected && p.address ? `${p.address}, ` : ''}
+                {fullLocation}
+              </p>
+              {!canAccessProtected && !isOwner && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => goPayForAction('location')}
+                >
+                  <Lock size={13} /> Unlock exact location
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="facts">
@@ -239,9 +299,14 @@ export default function PropertyDetails() {
             preservedSummary={`${ghsCode(p.monthly_rent)} / ${periodUnit}, ${p.bedrooms} bedrooms, ${p.advance_months} mo. advance`}
           />
 
-          <Suspense fallback={<Skeleton height={300} />}>
-            <PropertyDetailMap p={p} />
-          </Suspense>
+          <div id="property-location">
+            <Suspense fallback={<Skeleton height={300} />}>
+              <PropertyDetailMap
+                p={{ ...p, entitled: canAccessProtected }}
+                onUnlockLocation={() => goPayForAction('location')}
+              />
+            </Suspense>
+          </div>
 
           <div className="card flat row">
             <div
@@ -262,10 +327,11 @@ export default function PropertyDetails() {
               </div>
             </div>
           </div>
-        </div>
+        </FlyIn>
 
-        <aside className="sticky stack">
-          <div className="card">
+        <FlyIn immediate direction="right" delay={0.08} className="sticky">
+          <aside className="stack">
+            <div className="card">
             <div className="prop-price" style={{ fontSize: '2rem' }}>
               {ghs(p.monthly_rent)} <small>/ {periodUnit}</small>
             </div>
@@ -300,23 +366,25 @@ export default function PropertyDetails() {
                 <button
                   type="button"
                   className="btn btn-gold btn-block"
-                  onClick={() => setBookingOpen(true)}
+                  data-tour="property-book-cta"
+                  onClick={() => (canAccessProtected ? setBookingOpen(true) : goPayForAction('book'))}
                 >
                   <Calendar size={16} />
                   Book Viewing
                 </button>
-                {canOpenContact ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-block"
-                    onClick={() => setContactOpen(true)}
-                  >
-                    Contact landlord
-                  </button>
-                ) : (
-                  <Link className="btn btn-ghost btn-block" to="/contact">
-                    Enquire via ForRent support
-                  </Link>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-block"
+                  data-tour="property-contact-cta"
+                  onClick={() => (canAccessProtected ? setContactOpen(true) : goPayForAction('contact'))}
+                >
+                  {!canAccessProtected && <Lock size={15} />}
+                  Contact landlord
+                </button>
+                {!canAccessProtected && (
+                  <p className="small muted" style={{ margin: '.15rem 0 0', lineHeight: 1.45 }}>
+                    Browsing is free. You only pay the Access Pass when you are ready to book a visit, see the exact house location, or message/call the landlord.
+                  </p>
                 )}
               </div>
             )}
@@ -388,7 +456,8 @@ export default function PropertyDetails() {
               </p>
             </div>
           </div>
-        </aside>
+          </aside>
+        </FlyIn>
       </div>
 
       {bookingOpen && (

@@ -29,7 +29,7 @@ export default function StaticPages({ page }: { page: string }) {
   if (page === 'how') return wrap('How ForRent works', 'Two simple flat fees. No commissions.', (
     <div className="stack">
       <div className="grid g2">
-        <div className="card"><h3>Tenants</h3><ol><li>Create a tenant account and verify your email.</li><li>Pay {tFee} through Paystack to unlock search for 30 days.</li><li>Filter listings, save favourites, see exact locations and contact landlords.</li></ol><p className="small muted">You can preview a limited set of listings for free.</p><Link className="btn btn-primary" to="/signup?role=tenant">Start as tenant</Link></div>
+        <div className="card"><h3>Tenants</h3><ol><li>Create a tenant account and verify your email.</li><li>Pay {tFee} through Paystack to unlock search for 30 days.</li><li>Filter listings, save favourites, see exact locations and contact landlords.</li></ol><p className="small muted">You can preview a limited set of listings for free.</p><div className="row" style={{ flexWrap: 'wrap', gap: '.5rem' }}><Link className="btn btn-primary" to="/signup?role=tenant">Start as tenant</Link><Link className="btn btn-ghost" to="/guide">Open Visual User Guide</Link></div></div>
         <div className="card"><h3>Landlords</h3><ol><li>Create a landlord account and complete your profile.</li><li>Add your property with photos, then pay {lFee} through Paystack.</li><li>An administrator reviews it. Once approved it goes live for 30 days.</li></ol><p className="small muted">Each property is a separate listing fee.</p><Link className="btn btn-gold" to="/signup?role=landlord">Start as landlord</Link></div>
       </div>
       <TranslatePanel
@@ -47,7 +47,7 @@ export default function StaticPages({ page }: { page: string }) {
     <div className="stack">
       <div className="grid g2">
         {[['Payments', 'See your payment status and references under Payment History. Paid but not active? Wait a minute and refresh, then contact us with your reference.'], ['Listings', 'New listings are reviewed by an administrator. You will get a notification when yours is approved or needs changes.'], ['Staying safe', 'Never send money before viewing a property in person. Report anything suspicious from the listing page.'], ['Your account', 'Use “Forgot password” on the login page to reset your password.']].map(([t, d]) => <div className="card flat" key={t}><h3>{t}</h3><p style={{ margin: 0 }}>{d}</p></div>)}
-        <div className="card flat"><h3>Still stuck?</h3><p>Email <a href={`mailto:${support}`}>{support}</a> or use the <Link to="/contact">contact form</Link>.</p><Link to="/faq">Read the FAQ</Link></div>
+        <div className="card flat"><h3>Still stuck?</h3><p>Open our simple step-by-step <Link to="/guide">User &amp; Booking Guide</Link>, email <a href={`mailto:${support}`}>{support}</a>, or use the <Link to="/contact">contact form</Link>.</p><Link to="/faq">Read the FAQ</Link></div>
       </div>
       <TranslatePanel
         title="Speak Your Language — Translate Safety & Help Guide"

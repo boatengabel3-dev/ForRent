@@ -61,15 +61,20 @@ export default function Welcome() {
       <div className="welcome-accent" aria-hidden />
 
       <div className="welcome-overlay">
-        <header className="welcome-top">
+        <motion.header
+          className="welcome-top"
+          initial={{ opacity: 0, y: -18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+        >
           <Logo to={profile ? '/home' : '/'} />
-        </header>
+        </motion.header>
 
         <motion.main
           className="welcome-center"
-          initial={{ opacity: 0, y: 20, rotateX: -6, transformPerspective: 1000 }}
-          animate={{ opacity: 1, y: 0, rotateX: 0 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 34, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.48, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
         >
           <p className="welcome-kicker">Ghana Rental Marketplace</p>
           <h1 className="welcome-title">Welcome to ForRent. Find a home that fits your life.</h1>

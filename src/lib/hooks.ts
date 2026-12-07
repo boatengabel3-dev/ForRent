@@ -5,24 +5,56 @@ import { useAuth } from '../context/AuthContext'
 import { dispatchServiceWorkerNotification } from './usePushNotifications'
 import type { PropertyCardData } from './types'
 
+export const DEMO_PASS_KEY = 'forrent_demo_pass_v1'
+
 /** Active paid website access pass for the signed-in user. */
 export function useSubscription() {
   const { profile } = useAuth()
   return useQuery({
-    queryKey: ['subscription', profile?.id],
-    enabled: isConfigured && Boolean(profile?.id) && profile?.role !== 'admin',
+    queryKey: ['subscription', profile?.id, isConfigured],
+    enabled: Boolean(profile?.id) && profile?.role !== 'admin',
     queryFn: async () => {
-      const { data } = await supabase.from('tenant_subscriptions').select('*').eq('tenant_id', profile!.id).eq('status', 'active').gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1).maybeSingle()
+      if (!isConfigured) {
+        try {
+          if (window.localStorage.getItem(DEMO_PASS_KEY) === '1') {
+            const expiry = new Date(Date.now() + 30 * 86_400_000).toISOString()
+            return { starts_at: new Date().toISOString(), expires_at: expiry }
+          }
+        } catch {
+          // ignore
+        }
+        return null
+      }
+      const { data } = await supabase
+        .from('tenant_subscriptions')
+        .select('*')
+        .eq('tenant_id', profile!.id)
+        .eq('status', 'active')
+        .gt('expires_at', new Date().toISOString())
+        .order('expires_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
       return (data ?? null) as { expires_at: string; starts_at: string } | null
     },
   })
 }
 
-/** Whether the viewer can access the website: active paid access pass, or admin. */
+/** Whether the user has unlocked landlord contacts, exact locations & viewing bookings. */
 export function useEntitled() {
   const { profile } = useAuth()
   const sub = useSubscription()
-  return { entitled: profile?.role === 'admin' || Boolean(sub.data), loading: sub.isLoading, subscription: sub.data ?? null }
+  return {
+    entitled: profile?.role === 'admin' || Boolean(sub.data),
+    loading: sub.isLoading,
+    subscription: sub.data ?? null,
+  }
+}
+
+export function buildPropertyPayUrl(propertyId: string, intent: 'book' | 'contact' | 'location' = 'book') {
+  const sp = new URLSearchParams()
+  sp.set('property', propertyId)
+  sp.set('intent', intent)
+  return `/pay?${sp.toString()}`
 }
 
 export function useSettings() {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -22,6 +22,7 @@ import { typeLabel } from '../../lib/constants'
 import { getCityImage, SHOWCASE_PROPERTIES } from '../../lib/media'
 import { useToast } from '../../lib/toast'
 import { Badge, Empty, PropertyCardSkeleton } from '../../components/Common'
+import { FlyIn } from '../../components/Motion3D'
 import { toCard } from '../../components/PropertyCard'
 import type { PropertyCardData } from '../../lib/types'
 
@@ -152,10 +153,25 @@ function SavedPropertyRow({
 }
 
 export default function SavedProperties({ embedded = false }: { embedded?: boolean }) {
+  const nav = useNavigate()
   const { profile } = useAuth()
   const { entitled } = useEntitled()
   const { ids, loading: idsLoading, toggle, clearAll } = useSavedIds()
   const toast = useToast()
+
+  const handleBookClick = (prop: PropertyCardData) => {
+    if (!entitled) {
+      nav(`/pay?property=${encodeURIComponent(prop.id)}&intent=book`, {
+        state: {
+          property: prop,
+          intent: 'book',
+          from: `/properties/${prop.id}?intent=book`,
+        },
+      })
+      return
+    }
+    setBookingProp(prop)
+  }
 
   const [bookingProp, setBookingProp] = useState<PropertyCardData | null>(null)
   const [search, setSearch] = useState('')
@@ -345,41 +361,46 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
 
       {!entitled && (
         <div className="alert">
-          Your saved database listings may be limited while search access is inactive.{' '}
-          <Link to="/pay">Unlock access</Link>
+          You can bookmark and compare homes for free. An Access Pass is only needed when you are ready to contact a landlord, reveal exact locations, or book a viewing.
         </div>
       )}
 
       {allItems.length > 0 && (
         <>
           <div className="grid g3">
-            <div className="card flat">
-              <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
-                <BookmarkCheck size={16} color="var(--gold-2)" />
-                <span>Saved Homes</span>
+            <FlyIn immediate direction="up" delay={0}>
+              <div className="card flat">
+                <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
+                  <BookmarkCheck size={16} color="var(--gold-2)" />
+                  <span>Saved Homes</span>
+                </div>
+                <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
+                  {allItems.length}
+                </div>
               </div>
-              <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
-                {allItems.length}
+            </FlyIn>
+            <FlyIn immediate direction="up" delay={0.06}>
+              <div className="card flat">
+                <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
+                  <ShieldCheck size={16} color="var(--ok)" />
+                  <span>Verified Landlords</span>
+                </div>
+                <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
+                  {verifiedCount}
+                </div>
               </div>
-            </div>
-            <div className="card flat">
-              <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
-                <ShieldCheck size={16} color="var(--ok)" />
-                <span>Verified Landlords</span>
+            </FlyIn>
+            <FlyIn immediate direction="up" delay={0.12}>
+              <div className="card flat">
+                <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
+                  <SlidersHorizontal size={16} color="var(--gold-2)" />
+                  <span>Starting Rent</span>
+                </div>
+                <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
+                  {lowestRent !== null ? ghs(lowestRent) : '–'}
+                </div>
               </div>
-              <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
-                {verifiedCount}
-              </div>
-            </div>
-            <div className="card flat">
-              <div className="row" style={{ gap: '.5rem', color: 'var(--ink-soft)', fontSize: '.85rem', fontWeight: 700 }}>
-                <SlidersHorizontal size={16} color="var(--gold-2)" />
-                <span>Starting Rent</span>
-              </div>
-              <div style={{ font: '700 1.65rem var(--font-display)', color: 'var(--ink-heading)', marginTop: '.2rem' }}>
-                {lowestRent !== null ? ghs(lowestRent) : '–'}
-              </div>
-            </div>
+            </FlyIn>
           </div>
 
           <div className="card flat">
@@ -431,18 +452,28 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
           <motion.div
             key="saved-grid"
             className="lg-saved-grid"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
           >
-            {filteredItems.map((p) => (
-              <SavedPropertyRow
+            {filteredItems.map((p, idx) => (
+              <motion.div
                 key={p.id}
-                p={p}
-                onUnsave={handleUnsave}
-                onBook={setBookingProp}
-              />
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.36,
+                  delay: Math.min(idx * 0.05, 0.3),
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+              >
+                <SavedPropertyRow
+                  p={p}
+                  onUnsave={handleUnsave}
+                  onBook={handleBookClick}
+                />
+              </motion.div>
             ))}
           </motion.div>
         ) : allItems.length > 0 ? (

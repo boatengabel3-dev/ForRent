@@ -85,6 +85,7 @@ export function Footer() {
         </div>
         <div>
           <h4>Support</h4>
+          <Link to="/guide">User &amp; Booking Guide</Link>
           {profile ? (
             <>
               <Link to="/help">Help centre</Link>
@@ -185,19 +186,14 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** Enforces account sign-in AND active Paystack website access before entering the site. */
+/** Enforces signed-in account and region setup while letting users browse listings before paying. */
 export function RequireAccess() {
   const guard = AccountGuardContent()
-  const { entitled, loading: subLoading } = useEntitled()
   const { hasChosenRegion, regionReady } = useRegion()
   const loc = useLocation()
 
   if (guard.state === 'loading') return <PageSkeleton />
   if (guard.state !== 'ok') return guard.el
-  if (isConfigured && subLoading) return <PageSkeleton />
-  if (isConfigured && !entitled) {
-    return <Navigate to="/pay" state={{ from: `${loc.pathname}${loc.search}` }} replace />
-  }
   if (!regionReady) return <PageSkeleton />
   if (
     !hasChosenRegion &&

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -17,16 +17,21 @@ import { useEntitled } from '../../lib/hooks'
 import { useAccessibility } from '../../context/AccessibilityContext'
 import { useRegion } from '../../context/RegionContext'
 import { apiJson } from '../../lib/aiClient'
-import { haversineKm } from '../../lib/format'
+import { cityCoordsFor, haversineKm } from '../../lib/format'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
-import { ExplorePropertyMap, cityCoordsFor } from '../../components/PropertyMap'
-import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
-import { Empty, Pager, PropertyCardSkeleton } from '../../components/Common'
+import { Empty, Pager, PropertyCardSkeleton, Skeleton } from '../../components/Common'
 import { Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
 import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
 import type { PropertyCardData } from '../../lib/types'
+
+const ExplorePropertyMap = lazy(() =>
+  import('../../components/PropertyMap').then((m) => ({ default: m.ExplorePropertyMap })),
+)
+const ViewingBookingSheet = lazy(() =>
+  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
+)
 
 const PAGE = 12
 const clean = (s: string) => s.replace(/[%,()*]/g, ' ').trim()
@@ -782,12 +787,14 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       <div style={{ marginTop: '1.5rem' }}>
         {viewMode === 'map' && !busy && (
           <div style={{ marginBottom: '1.5rem' }}>
-            <ExplorePropertyMap
-              properties={rows}
-              landmarkCenter={landmarkCenter}
-              onLandmarkChange={setLandmarkCenter}
-              onBookViewing={(prop) => setBookingProp(prop)}
-            />
+            <Suspense fallback={<Skeleton height={420} />}>
+              <ExplorePropertyMap
+                properties={rows}
+                landmarkCenter={landmarkCenter}
+                onLandmarkChange={setLandmarkCenter}
+                onBookViewing={(prop) => setBookingProp(prop)}
+              />
+            </Suspense>
           </div>
         )}
 
@@ -831,11 +838,15 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         )}
       </div>
 
-      <ViewingBookingSheet
-        property={bookingProp}
-        open={Boolean(bookingProp)}
-        onClose={() => setBookingProp(null)}
-      />
+      {bookingProp && (
+        <Suspense fallback={null}>
+          <ViewingBookingSheet
+            property={bookingProp}
+            open={Boolean(bookingProp)}
+            onClose={() => setBookingProp(null)}
+          />
+        </Suspense>
+      )}
     </>
   )
   return embedded ? body : <div className="container section">{body}</div>

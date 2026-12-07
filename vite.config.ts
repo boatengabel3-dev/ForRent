@@ -92,6 +92,56 @@ export default defineConfig({
       'zod',
     ],
   },
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 500,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('/scheduler/') ||
+            id.includes('/react-router') ||
+            id.includes('/@remix-run/') ||
+            id.includes('/react-helmet-async/')
+          ) {
+            return 'vendor-react'
+          }
+          if (id.includes('/@supabase/')) {
+            return 'vendor-supabase'
+          }
+          if (id.includes('/@tanstack/react-query')) {
+            return 'vendor-query'
+          }
+          if (id.includes('/framer-motion/')) {
+            return 'vendor-motion'
+          }
+          if (id.includes('/@vis.gl/react-google-maps') || id.includes('/@googlemaps/')) {
+            return 'vendor-maps'
+          }
+          if (id.includes('/@paystack/')) {
+            return 'vendor-paystack'
+          }
+          if (
+            id.includes('/react-hook-form/') ||
+            id.includes('/@hookform/') ||
+            id.includes('/zod/')
+          ) {
+            return 'vendor-forms'
+          }
+          if (id.includes('/lucide-react/')) {
+            return 'vendor-icons'
+          }
+          if (id.includes('/@google/genai')) {
+            return 'vendor-genai'
+          }
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,

@@ -40,6 +40,24 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+const CITY_CENTER_COORDS: Record<string, { lat: number; lng: number }> = {
+  accra: { lat: 5.6037, lng: -0.187 },
+  kumasi: { lat: 6.6885, lng: -1.6244 },
+  tema: { lat: 5.6698, lng: -0.0166 },
+  'cape coast': { lat: 5.1053, lng: -1.2466 },
+  takoradi: { lat: 4.9016, lng: -1.7831 },
+  sunyani: { lat: 7.3349, lng: -2.3123 },
+  tamale: { lat: 9.4075, lng: -0.8534 },
+  koforidua: { lat: 6.0941, lng: -0.2591 },
+  ho: { lat: 6.6101, lng: 0.4785 },
+  obuasi: { lat: 6.202, lng: -1.662 },
+}
+
+export function cityCoordsFor(city?: string | null): { lat: number; lng: number } | null {
+  if (!city) return null
+  return CITY_CENTER_COORDS[city.trim().toLowerCase()] ?? null
+}
+
 export const cediToPesewas = (cedi: number) => Math.round(cedi * 100)
 export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 export const fmtDateTime = (d?: string | null) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–')

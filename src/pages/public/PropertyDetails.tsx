@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -20,10 +20,8 @@ import { useAuth } from '../../context/AuthContext'
 import { errMsg, useSavedIds } from '../../lib/hooks'
 import { Badge, Empty, Modal, PropertyDetailSkeleton, Skeleton } from '../../components/Common'
 import { PageMeta } from '../../components/MetadataManager'
-import { PropertyDetailMap } from '../../components/PropertyMap'
 import { TranslatePanel } from '../../components/TranslatePanel'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
-import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import {
   cleanUtilitiesNote,
   extractRentPeriod,
@@ -35,6 +33,13 @@ import {
 import { typeLabel } from '../../lib/constants'
 import { findShowcaseProperty } from '../../lib/media'
 import { useToast } from '../../lib/toast'
+
+const PropertyDetailMap = lazy(() =>
+  import('../../components/PropertyMap').then((m) => ({ default: m.PropertyDetailMap })),
+)
+const ViewingBookingSheet = lazy(() =>
+  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
+)
 
 export default function PropertyDetails() {
   const { id } = useParams()
@@ -235,7 +240,9 @@ export default function PropertyDetails() {
             preservedSummary={`${ghsCode(p.monthly_rent)} / ${periodUnit}, ${p.bedrooms} bedrooms, ${p.advance_months} mo. advance`}
           />
 
-          <PropertyDetailMap p={p} />
+          <Suspense fallback={<Skeleton height={300} />}>
+            <PropertyDetailMap p={p} />
+          </Suspense>
 
           <div className="card flat row">
             <div
@@ -355,17 +362,21 @@ export default function PropertyDetails() {
         </aside>
       </div>
 
-      <ViewingBookingSheet
-        property={{
-          ...p,
-          cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
-          landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
-        }}
-        open={bookingOpen}
-        onClose={() => setBookingOpen(false)}
-        initialStage="calendar"
-        onContactOwner={() => setContactOpen(true)}
-      />
+      {bookingOpen && (
+        <Suspense fallback={null}>
+          <ViewingBookingSheet
+            property={{
+              ...p,
+              cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
+              landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
+            }}
+            open={bookingOpen}
+            onClose={() => setBookingOpen(false)}
+            initialStage="calendar"
+            onContactOwner={() => setContactOpen(true)}
+          />
+        </Suspense>
+      )}
       <ContactModal
         open={contactOpen}
         onClose={() => setContactOpen(false)}

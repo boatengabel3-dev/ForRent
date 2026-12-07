@@ -12,12 +12,14 @@ import { PageSkeleton } from './components/Common'
 import { MetadataManager } from './components/MetadataManager'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { MapsQuotaBanner } from './components/MapsQuotaBanner'
-import { TwiVoiceGuide } from './components/TwiVoiceGuide'
 import { WaterGlassTouchEffect } from './components/WaterGlassTouchEffect'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
 
 const L = (f: () => Promise<any>) => lazy(f)
+const TwiVoiceGuide = lazy(() =>
+  import('./components/TwiVoiceGuide').then((m) => ({ default: m.TwiVoiceGuide })),
+)
 const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
 const AiChat = L(() => import('./pages/public/AiChat'))
@@ -268,7 +270,9 @@ export default function App() {
           </Routes>
         </Suspense>
       </RouteErrorBoundary>
-      <TwiVoiceGuide />
+      <Suspense fallback={null}>
+        <TwiVoiceGuide />
+      </Suspense>
       <WaterGlassTouchEffect />
     </>
   )

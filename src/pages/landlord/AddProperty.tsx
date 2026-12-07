@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -13,9 +13,12 @@ import { cleanUtilitiesNote, extractRentPeriod, ghs } from '../../lib/format'
 import { startCheckout } from '../../lib/payments'
 import { errMsg, useSettings } from '../../lib/hooks'
 import { useToast } from '../../lib/toast'
-import { Badge, PageSkeleton } from '../../components/Common'
+import { Badge, PageSkeleton, Skeleton } from '../../components/Common'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
-import { LandlordLocationPicker } from '../../components/PropertyMap'
+
+const LandlordLocationPicker = lazy(() =>
+  import('../../components/PropertyMap').then((m) => ({ default: m.LandlordLocationPicker })),
+)
 
 const STEPS = ['Basics', 'Location', 'Details', 'Photos', 'Rental', 'Payment', 'Review']
 const FIELDS: (keyof PropertyForm)[][] = [
@@ -264,18 +267,20 @@ export default function AddProperty() {
           <F errors={errors} name="address" label="Address" hint="Only tenants with active access see the exact address."><input id="address" className="input" {...register('address')} /></F>
           <div className="form-grid"><F errors={errors} name="latitude" label="Latitude (optional)"><input id="latitude" className="input" inputMode="decimal" {...register('latitude')} /></F><F errors={errors} name="longitude" label="Longitude (optional)"><input id="longitude" className="input" inputMode="decimal" {...register('longitude')} /></F></div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={useMyLocation}><MapPin size={14} />Use my current location</button>
-          <LandlordLocationPicker
-            lat={lat as number | ''}
-            lng={lng as number | ''}
-            city={cityVal}
-            onPick={(coords) => {
-              setValue('latitude', coords.lat as any)
-              setValue('longitude', coords.lng as any)
-              if (coords.suggestedAddress && !watch('address')) {
-                setValue('address', coords.suggestedAddress)
-              }
-            }}
-          />
+          <Suspense fallback={<Skeleton height={300} />}>
+            <LandlordLocationPicker
+              lat={lat as number | ''}
+              lng={lng as number | ''}
+              city={cityVal}
+              onPick={(coords) => {
+                setValue('latitude', coords.lat as any)
+                setValue('longitude', coords.lng as any)
+                if (coords.suggestedAddress && !watch('address')) {
+                  setValue('address', coords.suggestedAddress)
+                }
+              }}
+            />
+          </Suspense>
           <p className="hint" style={{ marginTop: '.5rem' }}>Tip: tap anywhere on the Ghana map, search an area, or stand at the property and tap “Use my current location”.</p></>}
         {step === 2 && <>
           <div className="form-grid"><F errors={errors} name="bedrooms" label="Bedrooms"><input id="bedrooms" type="number" min={0} className="input" {...register('bedrooms')} /></F><F errors={errors} name="bathrooms" label="Bathrooms"><input id="bathrooms" type="number" min={0} className="input" {...register('bathrooms')} /></F>

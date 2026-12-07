@@ -1,4 +1,3 @@
-import PaystackPop from '@paystack/inline-js'
 import { isConfigured, supabase } from './supabase'
 
 export type PaymentChannel = 'card' | 'mobile_money'
@@ -134,7 +133,7 @@ export async function verifyPaystackReference(reference: string): Promise<Verifi
 }
 
 /** Opens the Paystack Inline modal using a server-initialized access_code. */
-export function openPaystackInline(
+export async function openPaystackInline(
   accessCode: string,
   callbacks: {
     onSuccess: (reference: string) => void
@@ -148,6 +147,7 @@ export function openPaystackInline(
     return
   }
   try {
+    const { default: PaystackPop } = await import('@paystack/inline-js')
     const popup = new PaystackPop()
     popup.resumeTransaction(cleanCode, {
       onSuccess: (tx) => {

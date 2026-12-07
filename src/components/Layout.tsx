@@ -60,11 +60,11 @@ export function Footer() {
       <Kente thick />
       <GyeNyameSymbol className="footer-gye-nyame" />
       <div className="container cols">
-        <div>
+        <div className="footer-brand-col">
           <Logo to={profile ? '/home' : '/'} />
-          <p className="small" style={{ marginTop: '.8rem', maxWidth: '32ch' }}>
-            Rental homes across Ghana. Simple flat access fees with secure payments handled by
-            Paystack.
+          <p className="footer-desc">
+            Verified rental homes across all 16 regions of Ghana. Transparent pricing in Ghanaian
+            Cedi with secure payments powered by Paystack.
           </p>
         </div>
         <div>
@@ -73,6 +73,7 @@ export function Footer() {
           {profile ? (
             <>
               <Link to="/explore">Explore properties</Link>
+              <Link to="/saved">Saved properties</Link>
               <Link to="/how-it-works">How it works</Link>
             </>
           ) : (
@@ -102,7 +103,8 @@ export function Footer() {
         </div>
       </div>
       <div className="container footer-bottom">
-        © {new Date().getFullYear()} ForRent. Prices in Ghanaian Cedi (GH₵).
+        <span>© {new Date().getFullYear()} ForRent Ghana. All rights reserved.</span>
+        <span className="footer-meta">Ghanaian Cedi (GH₵) · Paystack Verified</span>
       </div>
     </footer>
   )

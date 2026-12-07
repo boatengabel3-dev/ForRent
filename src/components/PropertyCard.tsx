@@ -29,10 +29,13 @@ export function PropertyCard({
 
   const onSave = () => {
     if (!profile) return nav('/login')
-    toggle.mutate(p.id, {
-      onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
-      onError: () => toast('Could not update saved properties.', 'bad'),
-    })
+    toggle.mutate(
+      { id: p.id, item: p },
+      {
+        onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
+        onError: () => toast('Could not update saved properties.', 'bad'),
+      },
+    )
   }
 
   return (

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { readLocalSavedIds, useEntitled, useSavedIds } from '../../lib/hooks'
+import { readLocalSavedIds, readLocalSavedSnapshots, useEntitled, useSavedIds } from '../../lib/hooks'
 import { extractRentPeriod, ghs, rentPeriodUnit } from '../../lib/format'
 import { typeLabel } from '../../lib/constants'
 import { getCityImage, SHOWCASE_PROPERTIES } from '../../lib/media'
@@ -169,6 +169,7 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
     queryFn: async () => {
       const uid = profile!.id
       const orderedIds = Array.from(new Set([...ids, ...readLocalSavedIds(uid)]))
+      const snapshots = readLocalSavedSnapshots(uid)
       const map = new Map<string, PropertyCardData>()
 
       if (isConfigured && profile?.role === 'tenant') {
@@ -179,7 +180,7 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
           .order('created_at', { ascending: false })
         for (const row of data ?? []) {
           const prop = (row as any).properties
-          if (prop && prop.listing_status === 'published') {
+          if (prop?.id) {
             map.set(prop.id, toCard(prop))
           }
         }
@@ -191,9 +192,10 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
           .from('properties')
           .select(SELECT_FIELDS)
           .in('id', missingUuids)
-          .eq('listing_status', 'published')
         for (const prop of data ?? []) {
-          map.set(prop.id, toCard(prop))
+          if (prop?.id) {
+            map.set(prop.id, toCard(prop))
+          }
         }
       }
 
@@ -202,6 +204,8 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
           const showcase = SHOWCASE_PROPERTIES.find((s) => s.id === id)
           if (showcase) {
             map.set(id, toCard(showcase))
+          } else if (snapshots[id]) {
+            map.set(id, snapshots[id])
           }
         }
       }

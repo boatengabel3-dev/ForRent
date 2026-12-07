@@ -327,10 +327,35 @@ export default function PropertyDetails() {
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() =>
-                    toggle.mutate(p.id, {
-                      onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
-                      onError: () => toast('Could not update saved properties.', 'bad'),
-                    })
+                    toggle.mutate(
+                      {
+                        id: p.id,
+                        item: {
+                          id: p.id,
+                          title: p.title,
+                          property_type: p.property_type,
+                          region: p.region,
+                          city: p.city,
+                          neighbourhood: p.neighbourhood,
+                          monthly_rent: p.monthly_rent,
+                          rent_period: period,
+                          utilities_note: p.utilities_note,
+                          latitude: p.latitude,
+                          longitude: p.longitude,
+                          bedrooms: p.bedrooms,
+                          bathrooms: p.bathrooms,
+                          furnished: p.furnished,
+                          availability_status: p.availability_status,
+                          landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
+                          is_seed: p.is_seed,
+                          cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
+                        },
+                      },
+                      {
+                        onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
+                        onError: () => toast('Could not update saved properties.', 'bad'),
+                      },
+                    )
                   }
                 >
                   <Heart size={16} fill={saved ? 'currentColor' : 'none'} />

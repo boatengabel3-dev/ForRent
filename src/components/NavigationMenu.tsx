@@ -561,7 +561,7 @@ export function NavigationMenu() {
         )}
       </AnimatePresence>
 
-      {/* Floating Liquid Glass Mobile Bottom Dock (5 tabs + spotlight glow + dot indicator) */}
+      {/* Formal docked mobile footer tab bar */}
       {profile && (
         <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
           <NavLink
@@ -569,20 +569,18 @@ export function NavigationMenu() {
             end
             className={`mbn-item${exploreActive ? ' active' : ''}`}
           >
-            {exploreActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <HomeIcon size={22} strokeWidth={exploreActive ? 2.3 : 1.9} />
+            {exploreActive && <span className="mbn-active-bar" aria-hidden="true" />}
+            <HomeIcon size={20} strokeWidth={exploreActive ? 2.2 : 1.75} />
             <span>Home</span>
-            {exploreActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 
           <NavLink
             to={savedDest}
             className={`mbn-item${savedActive ? ' active' : ''}`}
           >
-            {savedActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Bookmark size={22} strokeWidth={savedActive ? 2.3 : 1.9} />
+            {savedActive && <span className="mbn-active-bar" aria-hidden="true" />}
+            <Bookmark size={20} strokeWidth={savedActive ? 2.2 : 1.75} />
             <span>{savedLabel}</span>
-            {savedActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 
           <NavLink
@@ -590,33 +588,30 @@ export function NavigationMenu() {
             className={`mbn-item${aiChatActive ? ' active' : ''}`}
             aria-label="Open ForRent AI Chat"
           >
-            {aiChatActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Lightbulb size={22} strokeWidth={aiChatActive ? 2.3 : 1.9} />
+            {aiChatActive && <span className="mbn-active-bar" aria-hidden="true" />}
+            <Lightbulb size={20} strokeWidth={aiChatActive ? 2.2 : 1.75} />
             <span>AI Chat</span>
-            {aiChatActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 
           <NavLink
             to="/notifications"
             className={`mbn-item${alertsActive ? ' active' : ''}`}
           >
-            {alertsActive && <span className="mbn-active-glow" aria-hidden="true" />}
+            {alertsActive && <span className="mbn-active-bar" aria-hidden="true" />}
             <span className="mbn-icon-wrap">
-              <Bell size={22} strokeWidth={alertsActive ? 2.3 : 1.9} />
+              <Bell size={20} strokeWidth={alertsActive ? 2.2 : 1.75} />
               {unread > 0 && <span className="mbn-dot">{unread > 9 ? '9+' : unread}</span>}
             </span>
             <span>Alerts</span>
-            {alertsActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
 
           <NavLink
             to="/settings"
             className={`mbn-item${profileActive ? ' active' : ''}`}
           >
-            {profileActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <User size={22} strokeWidth={profileActive ? 2.3 : 1.9} />
+            {profileActive && <span className="mbn-active-bar" aria-hidden="true" />}
+            <User size={20} strokeWidth={profileActive ? 2.2 : 1.75} />
             <span>Profile</span>
-            {profileActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
         </nav>
       )}

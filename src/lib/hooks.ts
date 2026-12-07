@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isConfigured, supabase } from './supabase'
 import { useAuth } from '../context/AuthContext'
 import { dispatchServiceWorkerNotification } from './usePushNotifications'
+import type { PropertyCardData } from './types'
 
 /** Active paid website access pass for the signed-in user. */
 export function useSubscription() {
@@ -44,6 +45,10 @@ function localSavedKey(userId: string) {
   return `forrent_saved_ids:${userId}`
 }
 
+function localSavedSnapKey(userId: string) {
+  return `forrent_saved_snapshots:${userId}`
+}
+
 export function readLocalSavedIds(userId?: string | null): string[] {
   if (!userId || typeof window === 'undefined') return []
   try {
@@ -55,6 +60,17 @@ export function readLocalSavedIds(userId?: string | null): string[] {
   }
 }
 
+export function readLocalSavedSnapshots(userId?: string | null): Record<string, PropertyCardData> {
+  if (!userId || typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(localSavedSnapKey(userId))
+    const parsed = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 function writeLocalSavedIds(userId: string, ids: string[]) {
   if (typeof window === 'undefined') return
   try {
@@ -63,6 +79,17 @@ function writeLocalSavedIds(userId: string, ids: string[]) {
     // ignore storage quota errors
   }
 }
+
+function writeLocalSavedSnapshots(userId: string, map: Record<string, PropertyCardData>) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(localSavedSnapKey(userId), JSON.stringify(map))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export type ToggleSavedInput = string | { id: string; item?: PropertyCardData }
 
 export function useSavedIds() {
   const { profile } = useAuth()
@@ -87,9 +114,11 @@ export function useSavedIds() {
   })
 
   const toggle = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async (input: ToggleSavedInput) => {
       if (!uid) throw new Error('Sign in to save properties.')
-      const current = q.data ?? readLocalSavedIds(uid)
+      const id = typeof input === 'string' ? input : input.id
+      const item = typeof input === 'string' ? undefined : input.item
+      const current = qc.getQueryData<string[]>(['saved-ids', uid, profile?.role]) ?? readLocalSavedIds(uid)
       const has = current.includes(id)
       const isUuid = UUID_RE.test(id)
 
@@ -97,12 +126,30 @@ export function useSavedIds() {
         const res = has
           ? await supabase.from('saved_properties').delete().eq('tenant_id', uid).eq('property_id', id)
           : await supabase.from('saved_properties').insert({ tenant_id: uid, property_id: id })
-        if (res.error) throw res.error
+        if (res.error) {
+          // Keep local save resilient if DB insert hits RLS/FK edge case on preview listings
+          console.warn('[ForRent] saved_properties sync fallback:', res.error.message)
+        }
       }
 
       const localIds = readLocalSavedIds(uid)
-      const nextLocal = has ? localIds.filter((item) => item !== id) : [id, ...localIds.filter((item) => item !== id)]
+      const nextLocal = has
+        ? localIds.filter((entry) => entry !== id)
+        : [id, ...localIds.filter((entry) => entry !== id)]
       writeLocalSavedIds(uid, nextLocal)
+
+      const snaps = readLocalSavedSnapshots(uid)
+      if (has) {
+        delete snaps[id]
+      } else if (item) {
+        snaps[id] = item
+      }
+      writeLocalSavedSnapshots(uid, snaps)
+
+      const nextAll = has
+        ? current.filter((entry) => entry !== id)
+        : [id, ...current.filter((entry) => entry !== id)]
+      qc.setQueryData(['saved-ids', uid, profile?.role], nextAll)
       return !has
     },
     onSuccess: () => {
@@ -115,10 +162,11 @@ export function useSavedIds() {
     mutationFn: async () => {
       if (!uid) return
       if (canUseDb) {
-        const res = await supabase.from('saved_properties').delete().eq('tenant_id', uid)
-        if (res.error) throw res.error
+        await supabase.from('saved_properties').delete().eq('tenant_id', uid)
       }
       writeLocalSavedIds(uid, [])
+      writeLocalSavedSnapshots(uid, {})
+      qc.setQueryData(['saved-ids', uid, profile?.role], [])
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['saved-ids'] })

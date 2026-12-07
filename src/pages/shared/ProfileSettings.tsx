@@ -131,7 +131,7 @@ export default function ProfileSettings() {
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('')
 
-  const workspaceLink = isAdmin ? '/admin' : isL ? '/landlord' : '/tenant'
+  const workspaceLink = isAdmin ? '/admin' : isL ? '/landlord' : '/saved'
   const workspaceLabel = isAdmin
     ? 'Admin Console'
     : isL
@@ -202,6 +202,15 @@ export default function ProfileSettings() {
           </span>
           <ChevronRight size={16} opacity={0.6} />
         </Link>
+        {(isL || isAdmin) && (
+          <Link to="/saved" className="lg-account-row">
+            <span className="row" style={{ gap: '.7rem' }}>
+              <Heart size={17} color="#E5BA58" />
+              <span>Saved Properties</span>
+            </span>
+            <ChevronRight size={16} opacity={0.6} />
+          </Link>
+        )}
         <Link to="/payments" className="lg-account-row">
           <span className="row" style={{ gap: '.7rem' }}>
             <Wallet size={17} color="#E5BA58" />

@@ -84,7 +84,6 @@ export default function PropertyDetails() {
   }
 
   const imgs: { id: string; image_url: string }[] = p.images ?? []
-  const isTenant = profile?.role === 'tenant'
   const isOwner = profile?.id && profile.id === p.landlord_id
   const saved = ids.includes(p.id)
   const canOpenContact = Boolean(showcase || p.entitled || !isConfigured)
@@ -323,11 +322,16 @@ export default function PropertyDetails() {
             )}
 
             <div className="row" style={{ marginTop: '.8rem' }}>
-              {isTenant && (
+              {profile && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  onClick={() => toggle.mutate(p.id)}
+                  onClick={() =>
+                    toggle.mutate(p.id, {
+                      onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
+                      onError: () => toast('Could not update saved properties.', 'bad'),
+                    })
+                  }
                 >
                   <Heart size={16} fill={saved ? 'currentColor' : 'none'} />
                   {saved ? 'Saved' : 'Save'}

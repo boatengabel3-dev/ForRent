@@ -48,6 +48,7 @@ function getDesktopPrimaryTabs(role?: Role | null): { to: string; label: string;
       { to: '/home', label: 'Home', end: true },
       { to: '/explore', label: 'Explore' },
       { to: '/landlord/properties', label: 'My Properties' },
+      { to: '/saved', label: 'Saved' },
       { to: '/payments', label: 'Payments' },
       { to: '/contact', label: 'Contact' },
     ]
@@ -56,6 +57,7 @@ function getDesktopPrimaryTabs(role?: Role | null): { to: string; label: string;
     return [
       { to: '/home', label: 'Home', end: true },
       { to: '/explore', label: 'Explore' },
+      { to: '/saved', label: 'Saved' },
       { to: '/payments', label: 'Payments' },
       { to: '/contact', label: 'Contact' },
     ]
@@ -63,7 +65,7 @@ function getDesktopPrimaryTabs(role?: Role | null): { to: string; label: string;
   return [
     { to: '/home', label: 'Home', end: true },
     { to: '/explore', label: 'Explore' },
-    { to: '/tenant/saved', label: 'Saved' },
+    { to: '/saved', label: 'Saved' },
     { to: '/payments', label: 'Payments' },
     { to: '/contact', label: 'Contact' },
   ]
@@ -160,6 +162,7 @@ export function NavigationMenu() {
   const coreDestinations: NavItem[] = [
     { to: '/home', label: 'Home', desc: 'Overview & your region feed', icon: HomeIcon, end: true },
     { to: '/explore', label: 'Explore', desc: 'Search houses, prices & map', icon: Compass },
+    { to: '/saved', label: 'Saved Properties', desc: 'Bookmarked homes & compare', icon: Bookmark },
     { to: '/contact', label: 'Contact', desc: 'Support & enquiries', icon: MessageSquare },
     {
       to: '/notifications',
@@ -178,16 +181,16 @@ export function NavigationMenu() {
           { to: '/landlord/properties', label: 'My Properties', icon: Building2, end: true },
           { to: '/landlord/properties/new', label: 'Add Property', icon: PlusSquare },
         ]
-      : profile?.role === 'tenant'
-        ? [{ to: '/tenant/saved', label: 'Saved Properties', icon: Bookmark }]
-        : []
+      : []
 
-  const savedDest = profile?.role === 'landlord' ? '/landlord/properties' : '/tenant/saved'
+  const savedDest = profile?.role === 'landlord' ? '/landlord/properties' : '/saved'
   const savedLabel = profile?.role === 'landlord' ? 'Listings' : 'Saved'
 
   const aiChatActive = aiChatOpen || isTabActive('/ai-chat')
   const exploreActive = !aiChatActive && (isTabActive('/home', true) || isTabActive('/explore'))
-  const savedActive = !aiChatActive && isTabActive(savedDest)
+  const savedActive =
+    !aiChatActive &&
+    (isTabActive(savedDest) || (profile?.role !== 'landlord' && isTabActive('/tenant/saved')))
   const alertsActive = !aiChatActive && isTabActive('/notifications')
   const profileActive = !aiChatActive && (isTabActive('/settings') || isTabActive('/payments') || isTabActive('/regions'))
 

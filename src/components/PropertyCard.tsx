@@ -29,8 +29,10 @@ export function PropertyCard({
 
   const onSave = () => {
     if (!profile) return nav('/login')
-    if (profile.role !== 'tenant') return toast('Only tenant accounts can save properties.')
-    toggle.mutate(p.id, { onError: () => toast('Could not update saved properties.', 'bad') })
+    toggle.mutate(p.id, {
+      onSuccess: (added) => toast(added ? 'Property added to Saved.' : 'Removed from Saved.', 'ok'),
+      onError: () => toast('Could not update saved properties.', 'bad'),
+    })
   }
 
   return (

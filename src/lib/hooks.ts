@@ -38,24 +38,95 @@ export function useSettings() {
   })
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function localSavedKey(userId: string) {
+  return `forrent_saved_ids:${userId}`
+}
+
+export function readLocalSavedIds(userId?: string | null): string[] {
+  if (!userId || typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(localSavedKey(userId))
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeLocalSavedIds(userId: string, ids: string[]) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(localSavedKey(userId), JSON.stringify(Array.from(new Set(ids))))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function useSavedIds() {
   const { profile } = useAuth()
   const qc = useQueryClient()
+  const uid = profile?.id
+  const canUseDb = Boolean(isConfigured && uid && profile?.role === 'tenant')
+
   const q = useQuery({
-    queryKey: ['saved-ids', profile?.id], enabled: isConfigured && profile?.role === 'tenant',
-    queryFn: async () => ((await supabase.from('saved_properties').select('property_id').eq('tenant_id', profile!.id)).data ?? []).map((r) => r.property_id as string),
+    queryKey: ['saved-ids', uid, profile?.role],
+    enabled: Boolean(uid),
+    queryFn: async () => {
+      const localIds = readLocalSavedIds(uid)
+      if (!canUseDb) return localIds
+      const { data, error } = await supabase
+        .from('saved_properties')
+        .select('property_id')
+        .eq('tenant_id', uid!)
+      if (error) return localIds
+      const dbIds = (data ?? []).map((r) => r.property_id as string)
+      return Array.from(new Set([...dbIds, ...localIds]))
+    },
   })
+
   const toggle = useMutation({
     mutationFn: async (id: string) => {
-      const has = q.data?.includes(id)
-      const res = has
-        ? await supabase.from('saved_properties').delete().eq('tenant_id', profile!.id).eq('property_id', id)
-        : await supabase.from('saved_properties').insert({ tenant_id: profile!.id, property_id: id })
-      if (res.error) throw res.error
+      if (!uid) throw new Error('Sign in to save properties.')
+      const current = q.data ?? readLocalSavedIds(uid)
+      const has = current.includes(id)
+      const isUuid = UUID_RE.test(id)
+
+      if (canUseDb && isUuid) {
+        const res = has
+          ? await supabase.from('saved_properties').delete().eq('tenant_id', uid).eq('property_id', id)
+          : await supabase.from('saved_properties').insert({ tenant_id: uid, property_id: id })
+        if (res.error) throw res.error
+      }
+
+      const localIds = readLocalSavedIds(uid)
+      const nextLocal = has ? localIds.filter((item) => item !== id) : [id, ...localIds.filter((item) => item !== id)]
+      writeLocalSavedIds(uid, nextLocal)
+      return !has
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['saved-ids'] }); qc.invalidateQueries({ queryKey: ['saved-list'] }) },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['saved-ids'] })
+      qc.invalidateQueries({ queryKey: ['saved-list'] })
+    },
   })
-  return { ids: q.data ?? [], toggle }
+
+  const clearAll = useMutation({
+    mutationFn: async () => {
+      if (!uid) return
+      if (canUseDb) {
+        const res = await supabase.from('saved_properties').delete().eq('tenant_id', uid)
+        if (res.error) throw res.error
+      }
+      writeLocalSavedIds(uid, [])
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['saved-ids'] })
+      qc.invalidateQueries({ queryKey: ['saved-list'] })
+    },
+  })
+
+  return { ids: q.data ?? [], loading: q.isLoading, toggle, clearAll }
 }
 
 let notifChannelSeq = 0

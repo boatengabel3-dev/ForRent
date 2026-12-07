@@ -114,6 +114,14 @@ const PREFIX_ROUTES: [string, RouteMeta][] = [
     },
   ],
   [
+    '/saved',
+    {
+      title: 'Saved Properties | ForRent',
+      description: 'Review and compare the rental homes you have saved on ForRent.',
+      noIndex: true,
+    },
+  ],
+  [
     '/tenant/saved',
     {
       title: 'Saved Properties | ForRent',

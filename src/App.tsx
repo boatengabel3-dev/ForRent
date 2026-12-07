@@ -37,6 +37,7 @@ const PaymentCallback = L(() => import('./pages/shared/PaymentCallback'))
 const Notifications = L(() => import('./pages/shared/Notifications'))
 const PaymentHistory = L(() => import('./pages/shared/PaymentHistory'))
 const ProfileSettings = L(() => import('./pages/shared/ProfileSettings'))
+const SavedProperties = L(() => import('./pages/shared/SavedProperties'))
 const Tenant = L(() => import('./pages/tenant/Tenant'))
 const Landlord = L(() => import('./pages/landlord/Landlord'))
 const AddProperty = L(() => import('./pages/landlord/AddProperty'))
@@ -210,6 +211,7 @@ export default function App() {
               <Route path="regions" element={<Regions />} />
               <Route path="home" element={<Home />} />
               <Route path="explore" element={<Explore />} />
+              <Route path="saved" element={<SavedProperties />} />
               <Route path="properties/:id" element={<PropertyDetails />} />
               <Route path="how-it-works" element={pages('how')} />
               <Route path="help" element={pages('help')} />

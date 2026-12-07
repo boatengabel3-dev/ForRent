@@ -41,6 +41,7 @@ const ALLOWED_GUIDE_PATHS = new Set([
   '/explore-cities',
   '/regions',
   '/ai-chat',
+  '/saved',
   '/tenant/saved',
   '/payments',
   '/notifications',

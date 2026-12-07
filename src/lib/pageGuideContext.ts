@@ -166,14 +166,14 @@ export function getPageGuideInfo(
     }
   }
 
-  if (pathname === '/tenant/saved') {
+  if (pathname === '/saved' || pathname === '/tenant/saved') {
     return {
       id: 'saved',
       title: 'Saved Homes',
       twiSummary:
         'Ha na adan ne apartment a woakora no nyinaa wɔ, sɛdeɛ wobɛtumi atoto ho na woafrɛ efie wura no.',
       englishSummary: 'View and compare rental rooms and apartments you bookmarked.',
-      aiContext: 'User is on /tenant/saved viewing their bookmarked rental properties.',
+      aiContext: `User is on ${pathname} viewing their bookmarked rental properties.`,
     }
   }
 

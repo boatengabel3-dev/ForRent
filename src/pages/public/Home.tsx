@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -15,7 +15,6 @@ import { isConfigured, supabase } from '../../lib/supabase'
 import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
-import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import { useRegion } from '../../context/RegionContext'
 import {
   TENANT_FEE_FALLBACK,
@@ -25,6 +24,10 @@ import { ghs } from '../../lib/format'
 import { useEntitled, useSettings } from '../../lib/hooks'
 import { MEDIA, SHOWCASE_PROPERTIES } from '../../lib/media'
 import type { PropertyCardData } from '../../lib/types'
+
+const ViewingBookingSheet = lazy(() =>
+  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
+)
 
 const SELECT_CARD =
   'id,title,property_type,region,city,neighbourhood,monthly_rent,utilities_note,latitude,longitude,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
@@ -387,11 +390,15 @@ export default function Home() {
         </div>
       </section>
 
-      <ViewingBookingSheet
-        property={bookingProp}
-        open={Boolean(bookingProp)}
-        onClose={() => setBookingProp(null)}
-      />
+      {bookingProp && (
+        <Suspense fallback={null}>
+          <ViewingBookingSheet
+            property={bookingProp}
+            open={Boolean(bookingProp)}
+            onClose={() => setBookingProp(null)}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

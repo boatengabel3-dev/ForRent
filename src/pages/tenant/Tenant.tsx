@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -12,8 +12,11 @@ import { getCityImage } from '../../lib/media'
 import { useToast } from '../../lib/toast'
 import { Badge, Empty, PropertyCardSkeleton } from '../../components/Common'
 import { toCard } from '../../components/PropertyCard'
-import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import type { PropertyCardData } from '../../lib/types'
+
+const ViewingBookingSheet = lazy(() =>
+  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
+)
 
 export default function Tenant({ page }: { page?: string }) {
   void page
@@ -214,11 +217,15 @@ function Saved() {
         )}
       </AnimatePresence>
 
-      <ViewingBookingSheet
-        property={bookingProp}
-        open={Boolean(bookingProp)}
-        onClose={() => setBookingProp(null)}
-      />
+      {bookingProp && (
+        <Suspense fallback={null}>
+          <ViewingBookingSheet
+            property={bookingProp}
+            open={Boolean(bookingProp)}
+            onClose={() => setBookingProp(null)}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

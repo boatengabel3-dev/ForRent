@@ -232,4 +232,23 @@ button:active:not(:disabled),
   transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), filter 0.14s ease !important;
 }
 
+@media (max-width: 768px) {
+  body { font-size: 17px; line-height: 1.62; }
+  h1 { font-size: clamp(2.15rem, 7.2vw, 2.75rem); }
+  h2 { font-size: clamp(1.62rem, 5.4vw, 2.05rem); }
+  h3 { font-size: 1.32rem; }
+  .small { font-size: .95rem; }
+  .hint, .error { font-size: .9rem; }
+  .btn { min-height: 52px; padding: .82rem 1.45rem; font-size: 1.04rem; }
+  .btn-sm { min-height: 44px; padding: .56rem 1.15rem; font-size: .95rem; }
+  .icon-btn { width: 46px; height: 46px; }
+  .field label { font-size: .98rem; }
+  .check { font-size: 1rem; min-height: 42px; }
+  .check input { width: 20px; height: 20px; }
+  .input, select.input, textarea.input { min-height: 50px; padding: .72rem 1rem; font-size: 16.5px; }
+  .badge { padding: .34rem .82rem; font-size: .84rem; }
+  .alert { padding: 1rem 1.15rem; font-size: .98rem; }
+  .safety-notice-card { font-size: .96rem; }
+}
+
 

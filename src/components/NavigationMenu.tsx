@@ -378,7 +378,7 @@ export function NavigationMenu() {
               aria-expanded={drawerOpen}
               aria-controls="mobile-unified-menu"
             >
-              {drawerOpen ? <X size={18} /> : <Menu size={18} />}
+              {drawerOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
         </div>
@@ -567,7 +567,7 @@ export function NavigationMenu() {
             className={`mbn-item${exploreActive ? ' active' : ''}`}
           >
             {exploreActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <HomeIcon size={20} strokeWidth={exploreActive ? 2.3 : 1.85} />
+            <HomeIcon size={22} strokeWidth={exploreActive ? 2.3 : 1.9} />
             <span>Home</span>
             {exploreActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
@@ -577,7 +577,7 @@ export function NavigationMenu() {
             className={`mbn-item${savedActive ? ' active' : ''}`}
           >
             {savedActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Bookmark size={20} strokeWidth={savedActive ? 2.3 : 1.85} />
+            <Bookmark size={22} strokeWidth={savedActive ? 2.3 : 1.9} />
             <span>{savedLabel}</span>
             {savedActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
@@ -588,7 +588,7 @@ export function NavigationMenu() {
             aria-label="Open ForRent AI Chat"
           >
             {aiChatActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <Lightbulb size={20} strokeWidth={aiChatActive ? 2.3 : 1.85} />
+            <Lightbulb size={22} strokeWidth={aiChatActive ? 2.3 : 1.9} />
             <span>AI Chat</span>
             {aiChatActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>
@@ -599,7 +599,7 @@ export function NavigationMenu() {
           >
             {alertsActive && <span className="mbn-active-glow" aria-hidden="true" />}
             <span className="mbn-icon-wrap">
-              <Bell size={20} strokeWidth={alertsActive ? 2.3 : 1.85} />
+              <Bell size={22} strokeWidth={alertsActive ? 2.3 : 1.9} />
               {unread > 0 && <span className="mbn-dot">{unread > 9 ? '9+' : unread}</span>}
             </span>
             <span>Alerts</span>
@@ -611,7 +611,7 @@ export function NavigationMenu() {
             className={`mbn-item${profileActive ? ' active' : ''}`}
           >
             {profileActive && <span className="mbn-active-glow" aria-hidden="true" />}
-            <User size={20} strokeWidth={profileActive ? 2.3 : 1.85} />
+            <User size={22} strokeWidth={profileActive ? 2.3 : 1.9} />
             <span>Profile</span>
             {profileActive && <span className="mbn-active-dot" aria-hidden="true" />}
           </NavLink>

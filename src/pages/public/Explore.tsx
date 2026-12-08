@@ -22,15 +22,15 @@ import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
 import { Empty, Pager, PropertyCardSkeleton, Skeleton } from '../../components/Common'
 import { FlyIn, Stagger3DGrid, Stagger3DItem } from '../../components/Motion3D'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
+import { TourLauncher } from '../../features/tour/TourLauncher'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 import { GHANA_LANDMARKS, PROPERTY_TYPES, REGIONS, typeLabel } from '../../lib/constants'
 import { SHOWCASE_PROPERTIES } from '../../lib/media'
 import type { PropertyCardData } from '../../lib/types'
 
 const ExplorePropertyMap = lazy(() =>
   import('../../components/PropertyMap').then((m) => ({ default: m.ExplorePropertyMap })),
-)
-const ViewingBookingSheet = lazy(() =>
-  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
 )
 
 const PAGE = 12
@@ -401,29 +401,41 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             </p>
           </div>
 
-          <div className="segmented-tabs" role="group" aria-label="Switch result layout">
-            <button
-              type="button"
-              className={`seg-tab${viewMode === 'list' ? ' active' : ''}`}
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
+          <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+            <TourLauncher variant="icon" tourId="explore_filters" label="Filters tour" />
+            <div
+              className="segmented-tabs"
+              role="group"
+              aria-label="Switch result layout"
+              data-tour={TOUR_ANCHORS.EXPLORE_MAP_BTN}
             >
-              <List size={15} /> List
-            </button>
-            <button
-              type="button"
-              className={`seg-tab${viewMode === 'map' ? ' active' : ''}`}
-              onClick={() => setViewMode('map')}
-              aria-pressed={viewMode === 'map'}
-            >
-              <MapIcon size={15} /> Map
-            </button>
+              <button
+                type="button"
+                className={`seg-tab${viewMode === 'list' ? ' active' : ''}`}
+                onClick={() => setViewMode('list')}
+                aria-pressed={viewMode === 'list'}
+              >
+                <List size={15} /> List
+              </button>
+              <button
+                type="button"
+                className={`seg-tab${viewMode === 'map' ? ' active' : ''}`}
+                onClick={() => setViewMode('map')}
+                aria-pressed={viewMode === 'map'}
+              >
+                <MapIcon size={15} /> Map
+              </button>
+            </div>
           </div>
         </div>
       </FlyIn>
 
       {/* Quick Horizontal Pill Filters */}
-      <div className="filter-pills-row" style={{ marginBottom: '.85rem' }}>
+      <div
+        className="filter-pills-row"
+        style={{ marginBottom: '.85rem' }}
+        data-tour={TOUR_ANCHORS.EXPLORE_PILLS}
+      >
         <button
           type="button"
           className={`filter-pill${g('verified') === '1' ? ' active' : ''}`}
@@ -473,7 +485,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         </button>
       </div>
 
-      <div className="explore-region-banner">
+      <div className="explore-region-banner" data-tour={TOUR_ANCHORS.EXPLORE_REGION}>
         <div className="row" style={{ gap: '.55rem' }}>
           <MapPin size={16} color="var(--gold-2)" aria-hidden="true" />
           <span className="small">
@@ -510,7 +522,12 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       </div>
 
       {/* Primary compact search bar */}
-      <div className="explore-toolbar glass" role="search" aria-label="Search and filter properties">
+      <div
+        className="explore-toolbar glass"
+        role="search"
+        aria-label="Search and filter properties"
+        data-tour={TOUR_ANCHORS.EXPLORE_SEARCH}
+      >
         <div className="explore-primary-row">
           <input
             className="input"
@@ -555,7 +572,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             ))}
           </select>
 
-          <div className="explore-tool-btns">
+          <div className="explore-tool-btns" data-tour={TOUR_ANCHORS.EXPLORE_FILTERS}>
             <button
               type="button"
               className={`btn btn-sm ${showAdvanced ? 'btn-primary' : 'btn-ghost'}`}
@@ -811,7 +828,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         )}
       </div>
 
-      <div style={{ marginTop: '1.5rem' }}>
+      <div style={{ marginTop: '1.5rem' }} data-tour={TOUR_ANCHORS.EXPLORE_RESULTS}>
         {viewMode === 'map' && !busy && (
           <div style={{ marginBottom: '1.5rem' }}>
             <Suspense fallback={<Skeleton height={420} />}>
@@ -832,9 +849,13 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             <Stagger3DGrid
               gridKey={`explore-grid-${page}-${sp.toString()}-${landmarkCenter?.name || ''}-${radiusKm}`}
             >
-              {rows.map((p: any) => (
+              {rows.map((p: any, idx: number) => (
                 <Stagger3DItem key={p.id}>
-                  <PropertyCard p={p} onQuickView={handleBookClick} />
+                  <PropertyCard
+                    p={p}
+                    onQuickView={handleBookClick}
+                    dataTour={idx === 0 ? TOUR_ANCHORS.PROPERTY_CARD : undefined}
+                  />
                 </Stagger3DItem>
               ))}
             </Stagger3DGrid>
@@ -866,13 +887,11 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
       </div>
 
       {bookingProp && (
-        <Suspense fallback={null}>
-          <ViewingBookingSheet
-            property={bookingProp}
-            open={Boolean(bookingProp)}
-            onClose={() => setBookingProp(null)}
-          />
-        </Suspense>
+        <ViewingBookingSheet
+          property={bookingProp}
+          open={Boolean(bookingProp)}
+          onClose={() => setBookingProp(null)}
+        />
       )}
     </>
   )

@@ -104,3 +104,14 @@ Push to GitHub → import in Vercel → framework Vite → add the `VITE_` varia
 - No stock photos are bundled. Add your own via the env vars above.
 - Privacy Policy and Terms are starter templates: have a Ghanaian lawyer review them.
 - Rate limiting: payment initialisation (10/hour/user) and inquiries (15/day/tenant) are enforced; add Supabase/Cloudflare edge rate limits for sign-up and contact forms before launch.
+
+## 8. Guided Onboarding Tour & Region Counts (`008_tour_progress.sql`)
+
+1. Run `supabase/migrations/008_tour_progress.sql` in the Supabase SQL Editor after `007_views_reports_fixes.sql`. It adds:
+   - `public.public_region_counts()` and expanded `public.get_property_previews()` so guests/unpaid browsers see accurate regional availability and rounded approximate coordinates before checkout.
+   - `public.tour_progress` (with RLS for own updates and admin analytics) and `public.admin_tour_stats()` RPC for the Admin Tour Analytics panel.
+2. Tour definitions live in `src/features/tour/tours.ts` and anchor IDs live in `src/features/tour/anchors.ts`:
+   - Every fee and duration shown in tour copy is dynamically read from `platform_settings` via `useSettings()` and formatted with `ghs()`.
+   - Add `data-tour="<anchor-id>"` attributes via `TOUR_ANCHORS` on interactive controls to register new steps.
+   - Bump `TOUR_VERSION` in `src/features/tour/tours.ts` whenever onboarding steps change significantly and you want existing users to receive the updated tour once automatically.
+

@@ -8,6 +8,7 @@ import { useNotifications } from '../../lib/hooks'
 import { usePushNotifications } from '../../lib/usePushNotifications'
 import { Empty, TableSkeleton } from '../../components/Common'
 import { fmtDateTime } from '../../lib/format'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 
 export default function Notifications() {
   const { profile } = useAuth()
@@ -47,90 +48,93 @@ export default function Notifications() {
     }
   }
 
-  if (q.isLoading) return <TableSkeleton rows={4} cols={2} />
   const list = (q.data ?? []) as any[]
   const unreadCount = list.filter((n) => !n.is_read).length
   const visible = filter === 'unread' ? list.filter((n) => !n.is_read) : list
 
   return (
     <div className="stack">
-      {push.supported && (
-        <div className="card flat stack" style={{ gap: '.75rem' }}>
-          <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
-            <div className="row" style={{ gap: '.75rem' }}>
-              {push.permission === 'granted' ? (
-                <BellRing size={20} color="#123C32" />
-              ) : (
-                <BellOff size={20} color="#6E6A61" />
-              )}
-              <div>
-                <strong>Device Push Alerts</strong>
-                <p className="small muted" style={{ margin: 0 }}>
-                  {push.permission === 'granted'
-                    ? 'Enabled for new rental inquiries and listing status updates.'
-                    : push.permission === 'denied'
-                      ? 'Notifications are blocked in your browser settings.'
-                      : 'Get notified about new rental inquiries and listing updates even when the app is closed.'}
-                </p>
+      <div className="stack" data-tour={TOUR_ANCHORS.NOTIFICATIONS_MAIN}>
+        {push.supported && (
+          <div className="card flat stack" style={{ gap: '.75rem' }}>
+            <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
+              <div className="row" style={{ gap: '.75rem' }}>
+                {push.permission === 'granted' ? (
+                  <BellRing size={20} color="#123C32" />
+                ) : (
+                  <BellOff size={20} color="#6E6A61" />
+                )}
+                <div>
+                  <strong>Device Push Alerts</strong>
+                  <p className="small muted" style={{ margin: 0 }}>
+                    {push.permission === 'granted'
+                      ? 'Enabled for new rental inquiries and listing status updates.'
+                      : push.permission === 'denied'
+                        ? 'Notifications are blocked in your browser settings.'
+                        : 'Get notified about new rental inquiries and listing updates even when the app is closed.'}
+                  </p>
+                </div>
+              </div>
+              <div className="row">
+                {push.permission === 'granted' ? (
+                  <>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={handleTestPush} disabled={push.busy}>
+                      Test alert
+                    </button>
+                    {push.subscribed && (
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={handleDisablePush} disabled={push.busy}>
+                        Turn off
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleEnablePush} disabled={push.busy}>
+                    {push.busy ? 'Enabling…' : 'Enable alerts'}
+                  </button>
+                )}
               </div>
             </div>
-            <div className="row">
-              {push.permission === 'granted' ? (
-                <>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={handleTestPush} disabled={push.busy}>
-                    Test alert
-                  </button>
-                  {push.subscribed && (
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={handleDisablePush} disabled={push.busy}>
-                      Turn off
-                    </button>
-                  )}
-                </>
-              ) : (
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleEnablePush} disabled={push.busy}>
-                  {push.busy ? 'Enabling…' : 'Enable alerts'}
-                </button>
-              )}
-            </div>
+            {pushFeedback && (
+              <p className="small muted" style={{ margin: 0 }}>
+                {pushFeedback}
+              </p>
+            )}
           </div>
-          {pushFeedback && (
-            <p className="small muted" style={{ margin: 0 }}>
-              {pushFeedback}
-            </p>
-          )}
-        </div>
-      )}
+        )}
 
-      <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
-        <div className="segmented-tabs" role="group" aria-label="Filter notifications">
+        <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+          <div className="segmented-tabs" role="group" aria-label="Filter notifications">
+            <button
+              type="button"
+              className={`seg-tab${filter === 'all' ? ' active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              All ({list.length})
+            </button>
+            <button
+              type="button"
+              className={`seg-tab${filter === 'unread' ? ' active' : ''}`}
+              onClick={() => setFilter('unread')}
+            >
+              Unread ({unreadCount})
+            </button>
+          </div>
+
           <button
             type="button"
-            className={`seg-tab${filter === 'all' ? ' active' : ''}`}
-            onClick={() => setFilter('all')}
+            className="btn btn-ghost btn-sm"
+            disabled={unreadCount === 0 || mark.isPending}
+            onClick={() => mark.mutate(undefined)}
           >
-            All ({list.length})
-          </button>
-          <button
-            type="button"
-            className={`seg-tab${filter === 'unread' ? ' active' : ''}`}
-            onClick={() => setFilter('unread')}
-          >
-            Unread ({unreadCount})
+            <CheckCheck size={15} />
+            Mark all as read
           </button>
         </div>
-
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={unreadCount === 0 || mark.isPending}
-          onClick={() => mark.mutate(undefined)}
-        >
-          <CheckCheck size={15} />
-          Mark all as read
-        </button>
       </div>
 
-      {visible.length ? (
+      {q.isLoading ? (
+        <TableSkeleton rows={4} cols={2} />
+      ) : visible.length ? (
         <div className="notif-list">
           {visible.map((n) => (
             <div key={n.id} className={`notif${n.is_read ? '' : ' unread'}`}>

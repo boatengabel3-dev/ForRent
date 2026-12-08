@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -14,9 +14,10 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { isConfigured, supabase } from '../../lib/supabase'
-import { CountUp, PropertyCardSkeleton, Kente } from '../../components/Common'
+import { CountUp, PropertyCardSkeleton } from '../../components/Common'
 import { PropertyCard, toCard } from '../../components/PropertyCard'
 import { FlyIn, Stagger3DGrid, Stagger3DItem, Tilt3DCard } from '../../components/Motion3D'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import { useRegion } from '../../context/RegionContext'
 import {
   TENANT_FEE_FALLBACK,
@@ -25,11 +26,10 @@ import {
 import { ghs } from '../../lib/format'
 import { useEntitled, useSettings } from '../../lib/hooks'
 import { MEDIA, SHOWCASE_PROPERTIES } from '../../lib/media'
+import { GettingStarted } from '../../features/tour/GettingStarted'
+import { TourLauncher } from '../../features/tour/TourLauncher'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 import type { PropertyCardData } from '../../lib/types'
-
-const ViewingBookingSheet = lazy(() =>
-  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
-)
 
 const SELECT_CARD =
   'id,title,property_type,region,city,neighbourhood,monthly_rent,utilities_note,latitude,longitude,bedrooms,bathrooms,furnished,availability_status,landlord_verified,is_seed,property_images(image_url,is_cover,display_order)'
@@ -133,7 +133,7 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero">
+      <section className="hero hero--oval">
         <img
           className="hero-img"
           src={MEDIA.heroResidence}
@@ -172,7 +172,7 @@ export default function Home() {
           </motion.div>
 
           {/* Interactive Map Preview */}
-          <motion.div variants={item} className="lg-search-wrap">
+          <motion.div variants={item} className="lg-search-wrap" data-tour={TOUR_ANCHORS.HOME_HERO_MAP}>
             {/* Dark-Emerald & Gold-Artery Interactive Map Preview Card */}
             <Link
               to={
@@ -224,12 +224,17 @@ export default function Home() {
           )}
         </motion.div>
       </section>
-      <Kente thick />
 
-      {/* New User Step-by-Step Guide Prompt */}
-      <section className="container" style={{ paddingTop: '1.65rem' }}>
+      {/* New User Getting Started Checklist & Visual Guide Prompt */}
+      <section className="container stack" style={{ paddingTop: '1.65rem', gap: '1rem' }}>
+        <GettingStarted />
         <FlyIn direction="up">
-          <div className="home-guide-strip" role="region" aria-label="New user platform and booking guide">
+          <div
+            className="home-guide-strip"
+            role="region"
+            aria-label="New user platform and booking guide"
+            data-tour={TOUR_ANCHORS.HOME_GUIDE_STRIP}
+          >
             <div className="home-guide-copy">
               <span className="home-guide-icon" aria-hidden="true">
                 <HelpCircle size={22} />
@@ -237,13 +242,14 @@ export default function Home() {
               <div>
                 <h2 className="home-guide-title">New to ForRent? See how everything works</h2>
                 <p className="home-guide-desc">
-                  Simple step-by-step guide explaining Home, Saved, AI Chat, Alerts, Profile, and
-                  how to book a house visit safely.
+                  Interactive tour and simple step-by-step guide explaining Home, Saved, AI Chat,
+                  Alerts, Profile, and how booking works.
                 </p>
               </div>
             </div>
             <div className="home-guide-actions">
-              <Link to="/guide" className="btn btn-gold btn-sm">
+              <TourLauncher variant="button" label="Start Interactive Tour" />
+              <Link to="/guide" className="btn btn-ghost btn-sm">
                 <HelpCircle size={15} />
                 <span>Platform Guide</span>
               </Link>
@@ -457,13 +463,11 @@ export default function Home() {
       </section>
 
       {bookingProp && (
-        <Suspense fallback={null}>
-          <ViewingBookingSheet
-            property={bookingProp}
-            open={Boolean(bookingProp)}
-            onClose={() => setBookingProp(null)}
-          />
-        </Suspense>
+        <ViewingBookingSheet
+          property={bookingProp}
+          open={Boolean(bookingProp)}
+          onClose={() => setBookingProp(null)}
+        />
       )}
     </>
   )

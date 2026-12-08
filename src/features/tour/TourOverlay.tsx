@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Check, Compass, X } from 'lucide-react'
-import { Kente } from '../../components/Common'
 import { useAccessibility } from '../../context/AccessibilityContext'
 import { useTour } from './useTour'
 
@@ -18,7 +17,9 @@ function isVisibleElement(el: Element): el is HTMLElement {
   const rect = el.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
   const style = window.getComputedStyle(el)
-  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0'
+  if (style.display === 'none' || style.visibility === 'hidden') return false
+  const op = Number.parseFloat(style.opacity || '1')
+  return Number.isNaN(op) ? true : op >= 0.85
 }
 
 function findVisibleTarget(selector: string): HTMLElement | null {
@@ -45,6 +46,7 @@ export function TourOverlay() {
     typeof window !== 'undefined' ? window.innerWidth < 640 : false,
   )
   const [confirmExit, setConfirmExit] = useState(false)
+  const [locatedEl, setLocatedEl] = useState<HTMLElement | null>(null)
 
   const tooltipRef = useRef<HTMLDivElement | null>(null)
   const targetElRef = useRef<HTMLElement | null>(null)
@@ -117,12 +119,15 @@ export function TourOverlay() {
     else if (fitsLeft) chosen = tryLeft()
     else {
       chosen = {
-        top: Math.min(Math.max(12, vh - ttH - 16), Math.max(12, box.top + box.height + 10)),
-        left: Math.min(Math.max(12, box.left), vw - ttW - 12),
+        top: Math.max(12, Math.min(vh - ttH - 12, box.top + box.height + 10)),
+        left: Math.max(12, Math.min(vw - ttW - 12, box.left + box.width / 2 - ttW / 2)),
       }
     }
 
-    setTooltipPos(chosen)
+    setTooltipPos({
+      top: Math.max(12, Math.min(chosen.top, Math.max(12, vh - ttH - 12))),
+      left: Math.max(12, Math.min(chosen.left, Math.max(12, vw - ttW - 12))),
+    })
   }, [activeStep?.placement])
 
   // Reset exit confirmation when step changes or tour closes
@@ -130,27 +135,39 @@ export function TourOverlay() {
     setConfirmExit(false)
   }, [activeStep?.id, isOpen])
 
-  // Find target element cleanly (resilient polling for lazy route chunks) and skip if missing
+  // Find target element cleanly (wait for target route, lazy chunks & animations before spotlighting)
   useEffect(() => {
+    targetElRef.current = null
+    setLocatedEl(null)
+    setTargetRect(null)
+
     if (!isOpen || !activeStep) {
-      targetElRef.current = null
-      setTargetRect(null)
       return
     }
 
     let cancelled = false
     let attempts = 0
-    const maxAttempts = 28 // ~1400ms to allow Suspense lazy page mount
+    const maxAttempts = 75 // ~4.1s to allow route switch, Suspense, queries & Framer Motion settle
 
     const locate = () => {
       if (cancelled) return
+
+      if (activeStep.route && window.location.pathname !== activeStep.route) {
+        attempts += 1
+        if (attempts < maxAttempts) {
+          window.setTimeout(locate, 55)
+        }
+        return
+      }
+
       const found = findVisibleTarget(activeStep.target)
       if (found) {
         targetElRef.current = found
+        setLocatedEl(found)
         if (scrolledStepIdRef.current !== activeStep.id) {
           scrolledStepIdRef.current = activeStep.id
           const r = found.getBoundingClientRect()
-          const inView = r.top >= 72 && r.bottom <= window.innerHeight - 80
+          const inView = r.top >= 84 && r.bottom <= window.innerHeight - 96
           if (!inView) {
             found.scrollIntoView({
               block: 'center',
@@ -162,7 +179,13 @@ export function TourOverlay() {
         measureTargetAndPlace()
         window.setTimeout(() => {
           if (!cancelled) measureTargetAndPlace()
-        }, 280)
+        }, 180)
+        window.setTimeout(() => {
+          if (!cancelled) measureTargetAndPlace()
+        }, 420)
+        window.setTimeout(() => {
+          if (!cancelled) measureTargetAndPlace()
+        }, 680)
         return
       }
 
@@ -182,7 +205,7 @@ export function TourOverlay() {
     }
   }, [isOpen, activeStep, reducedMotion, measureTargetAndPlace, nextStep])
 
-  // Track window scroll / resize / ResizeObserver while open
+  // Track window scroll (including nested scrollers via capture), resize & ResizeObserver while open
   useEffect(() => {
     if (!isOpen) return
     updateViewportMode()
@@ -192,21 +215,21 @@ export function TourOverlay() {
     }
     window.addEventListener('resize', onScrollOrResize)
     window.addEventListener('orientationchange', onScrollOrResize)
-    window.addEventListener('scroll', onScrollOrResize, { passive: true })
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true })
 
     let ro: ResizeObserver | null = null
-    if (typeof ResizeObserver !== 'undefined' && targetElRef.current) {
+    if (typeof ResizeObserver !== 'undefined' && locatedEl) {
       ro = new ResizeObserver(onScrollOrResize)
-      ro.observe(targetElRef.current)
+      ro.observe(locatedEl)
     }
 
     return () => {
       window.removeEventListener('resize', onScrollOrResize)
       window.removeEventListener('orientationchange', onScrollOrResize)
-      window.removeEventListener('scroll', onScrollOrResize)
+      window.removeEventListener('scroll', onScrollOrResize, true)
       ro?.disconnect()
     }
-  }, [isOpen, activeStep?.id, updateViewportMode, measureTargetAndPlace])
+  }, [isOpen, activeStep?.id, locatedEl, updateViewportMode, measureTargetAndPlace])
 
   // Re-place after tooltip renders so exact dimensions are respected
   useLayoutEffect(() => {
@@ -224,6 +247,7 @@ export function TourOverlay() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopImmediatePropagation()
         if (isFirst && !confirmExit) {
           setConfirmExit(true)
         } else {
@@ -361,7 +385,6 @@ export function TourOverlay() {
             }
             transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            <Kente />
             <div className="tour-tooltip-body">
               <div className="tour-tooltip-head">
                 <span className="tour-step-pill">

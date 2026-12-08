@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, CheckCircle2, Clock, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { verifyPaystackReference } from '../../lib/payments'
-import { Kente, Logo, Spinner } from '../../components/Common'
+import { Logo, Spinner } from '../../components/Common'
 
 type R = { result: string; status?: string; payment_type?: string; property_id?: string }
 
@@ -143,8 +143,10 @@ export default function PaymentCallback() {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
       >
-        <Kente />
-        <div style={{ padding: '1.65rem 1.5rem 1.75rem' }}>
+        <div style={{ paddingTop: '.85rem' }}>
+          <span className="oval-divider" aria-hidden="true" />
+        </div>
+        <div style={{ padding: '1.25rem 1.5rem 1.75rem' }}>
           <AnimatePresence mode="wait">
             {stateKey === 'no-ref' && (
               <motion.div

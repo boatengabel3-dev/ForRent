@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -24,11 +24,9 @@ import { useToast } from '../../lib/toast'
 import { Badge, Empty, PropertyCardSkeleton } from '../../components/Common'
 import { FlyIn } from '../../components/Motion3D'
 import { toCard } from '../../components/PropertyCard'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 import type { PropertyCardData } from '../../lib/types'
-
-const ViewingBookingSheet = lazy(() =>
-  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
-)
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SELECT_FIELDS =
@@ -305,7 +303,7 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
   const content = (
     <div className="stack">
       {!embedded && (
-        <div className="subnav-head" style={{ paddingBottom: '1.1rem', marginBottom: '.5rem' }}>
+        <div className="subnav-head" data-tour={TOUR_ANCHORS.SAVED_PAGE_MAIN} style={{ paddingBottom: '1.1rem', marginBottom: '.5rem' }}>
           <nav className="crumb-bar" aria-label="Breadcrumb">
             <Link to="/home">Home</Link>
             <span aria-hidden="true">/</span>
@@ -516,13 +514,11 @@ export default function SavedProperties({ embedded = false }: { embedded?: boole
       </AnimatePresence>
 
       {bookingProp && (
-        <Suspense fallback={null}>
-          <ViewingBookingSheet
-            property={bookingProp}
-            open={Boolean(bookingProp)}
-            onClose={() => setBookingProp(null)}
-          />
-        </Suspense>
+        <ViewingBookingSheet
+          property={bookingProp}
+          open={Boolean(bookingProp)}
+          onClose={() => setBookingProp(null)}
+        />
       )}
     </div>
   )

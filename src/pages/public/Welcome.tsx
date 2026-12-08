@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Compass, Info, LogIn, UserPlus } from 'lucide-react'
-import { Logo, Kente } from '../../components/Common'
+import { Logo } from '../../components/Common'
 import { PWAInstallButton } from '../../components/PWAInstallButton'
 import { useAuth } from '../../context/AuthContext'
 import { MEDIA } from '../../lib/media'
@@ -127,7 +127,7 @@ export default function Welcome() {
         </motion.main>
 
         <div className="welcome-foot">
-          <Kente />
+          <span className="oval-divider" aria-hidden="true" />
         </div>
       </div>
     </div>

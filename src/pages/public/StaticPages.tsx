@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import { ghs } from '../../lib/format'
 import { useSettings, useSiteContent } from '../../lib/hooks'
 import { LANDLORD_FEE_FALLBACK, TENANT_FEE_FALLBACK } from '../../lib/constants'
-import { Kente } from '../../components/Common'
 import { TranslatePanel } from '../../components/TranslatePanel'
+import { TourLauncher } from '../../features/tour/TourLauncher'
 
 const FAQ_DEFAULT = [
   { q: 'How much does it cost to search for a house?', a: 'Tenants pay a flat GH₵100 for 30 days of full search access, including exact locations and landlord contact details. The current fee is always shown before you pay.' },
@@ -22,7 +22,7 @@ export default function StaticPages({ page }: { page: string }) {
   const support = String(s.data?.support_email ?? 'support@example.com')
 
   const wrap = (title: string, intro: string, body: React.ReactNode) => (
-    <><div style={{ background: 'var(--cream)' }}><div className="container section" style={{ paddingBottom: '2rem' }}><h1 style={{ fontSize: 'clamp(2rem,4.5vw,3rem)' }}>{title}</h1><p className="muted" style={{ maxWidth: '60ch' }}>{intro}</p></div><Kente /></div>
+    <><div className="static-hero-oval"><div className="container section" style={{ paddingBottom: '2.25rem' }}><h1 style={{ fontSize: 'clamp(2rem,4.5vw,3rem)' }}>{title}</h1><p className="muted" style={{ maxWidth: '60ch' }}>{intro}</p></div></div>
       <div className="container section" style={{ maxWidth: 860 }}>{body}</div></>
   )
 
@@ -47,7 +47,17 @@ export default function StaticPages({ page }: { page: string }) {
     <div className="stack">
       <div className="grid g2">
         {[['Payments', 'See your payment status and references under Payment History. Paid but not active? Wait a minute and refresh, then contact us with your reference.'], ['Listings', 'New listings are reviewed by an administrator. You will get a notification when yours is approved or needs changes.'], ['Staying safe', 'Never send money before viewing a property in person. Report anything suspicious from the listing page.'], ['Your account', 'Use “Forgot password” on the login page to reset your password.']].map(([t, d]) => <div className="card flat" key={t}><h3>{t}</h3><p style={{ margin: 0 }}>{d}</p></div>)}
-        <div className="card flat"><h3>Still stuck?</h3><p>Open our simple step-by-step <Link to="/guide">User &amp; Booking Guide</Link>, email <a href={`mailto:${support}`}>{support}</a>, or use the <Link to="/contact">contact form</Link>.</p><Link to="/faq">Read the FAQ</Link></div>
+        <div className="card flat stack" style={{ gap: '.65rem' }}>
+          <h3 style={{ margin: 0 }}>Still stuck?</h3>
+          <p style={{ margin: 0 }}>
+            Open our simple step-by-step <Link to="/guide">User &amp; Booking Guide</Link>, email{' '}
+            <a href={`mailto:${support}`}>{support}</a>, or use the <Link to="/contact">contact form</Link>.
+          </p>
+          <div className="row" style={{ gap: '.6rem', flexWrap: 'wrap' }}>
+            <TourLauncher variant="button" label="Replay Interactive Tour" />
+            <Link to="/faq" className="btn btn-ghost btn-sm">Read the FAQ</Link>
+          </div>
+        </div>
       </div>
       <TranslatePanel
         title="Speak Your Language — Translate Safety & Help Guide"

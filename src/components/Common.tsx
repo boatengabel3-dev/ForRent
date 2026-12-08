@@ -15,7 +15,6 @@ export const Logo = ({ to = '/' }: { to?: string }) => (
 )
 export const Spinner = () => <div className="spinner" role="status" aria-label="Loading" />
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h3>{title}</h3>{children}</div>
-export const Kente = ({ thick }: { thick?: boolean }) => <div className={`kente${thick ? ' thick' : ''}`} aria-hidden />
 
 const skeletonGridVariants = {
   hidden: {},

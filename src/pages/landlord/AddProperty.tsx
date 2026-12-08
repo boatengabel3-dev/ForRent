@@ -15,6 +15,8 @@ import { errMsg, useSettings } from '../../lib/hooks'
 import { useToast } from '../../lib/toast'
 import { Badge, PageSkeleton, Skeleton } from '../../components/Common'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
+import { TourLauncher } from '../../features/tour/TourLauncher'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 
 const LandlordLocationPicker = lazy(() =>
   import('../../components/PropertyMap').then((m) => ({ default: m.LandlordLocationPicker })),
@@ -202,7 +204,17 @@ export default function AddProperty() {
 
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
-      <div className="wizard-steps" aria-label="Progress">{STEPS.map((t, i) => <div key={t} className={`wz${i === step ? ' on' : ''}${i < step ? ' done' : ''}`}><i>{i < step ? <Check size={14} /> : i + 1}</i>{t}</div>)}</div>
+      <div className="row between" style={{ gap: '.65rem', flexWrap: 'wrap' }}>
+        <div className="wizard-steps" aria-label="Progress" data-tour={TOUR_ANCHORS.WIZARD_STEPS} style={{ flex: 1 }}>
+          {STEPS.map((t, i) => (
+            <div key={t} className={`wz${i === step ? ' on' : ''}${i < step ? ' done' : ''}`}>
+              <i>{i < step ? <Check size={14} /> : i + 1}</i>
+              {t}
+            </div>
+          ))}
+        </div>
+        <TourLauncher variant="icon" tourId="add_property" label="Listing wizard tour" />
+      </div>
       {meta?.note && <div className="alert bad">Administrator note: {meta.note}</div>}
       {voiceDraftNote && (
         <div className="alert ok stack" style={{ gap: '.35rem' }}>
@@ -213,7 +225,11 @@ export default function AddProperty() {
       <div className="card">
         {step === 0 && <>
           {!editId && (
-            <div className="voice-search-bar" style={{ marginBottom: '1.2rem' }}>
+            <div
+              className="voice-search-bar"
+              style={{ marginBottom: '1.2rem' }}
+              data-tour={TOUR_ANCHORS.WIZARD_VOICE_BAR}
+            >
               <strong style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
                 <Mic size={16} color="var(--gold-2)" /> Describe your property by voice (auto-fill form)
               </strong>
@@ -303,9 +319,34 @@ export default function AddProperty() {
             <F errors={errors} name="available_from" label="Available from"><input id="available_from" type="date" className="input" {...register('available_from')} /></F>
           </div>
           <F errors={errors} name="utilities_note" label="Utility arrangements"><input id="utilities_note" className="input" placeholder="e.g. Pre-paid ECG meter, Ghana Water available, tenant pays own bills" {...register('utilities_note')} /></F></>}
-        {step === 5 && (paid ? <div className="center stack"><Badge tone="ok">Listing fee already paid</Badge><p>No new payment is needed for this property.</p></div> : (
-          <div className="price-box"><p className="muted">Property listing fee</p><div className="amt">{ghs(fee)}</div><p className="muted">One-time fee for this property via Paystack (Mobile Money or card). Your photos and details are saved first, then you review & pay. The listing goes to an administrator for approval only after Paystack confirms payment.</p>
-            <button type="button" className="btn btn-gold btn-block" disabled={busy || images.length < 1} onClick={payNow}>{busy ? 'Saving & opening Paystack…' : `Save and pay ${ghs(fee)}`}</button></div>))}
+        {step === 5 && (
+          <div data-tour={TOUR_ANCHORS.WIZARD_STEP_PAYMENT}>
+            {paid ? (
+              <div className="center stack">
+                <Badge tone="ok">Listing fee already paid</Badge>
+                <p>No new payment is needed for this property.</p>
+              </div>
+            ) : (
+              <div className="price-box">
+                <p className="muted">Property listing fee</p>
+                <div className="amt">{ghs(fee)}</div>
+                <p className="muted">
+                  One-time fee for this property via Paystack (Mobile Money or card). Your photos
+                  and details are saved first, then you review & pay. The listing goes to an
+                  administrator for approval only after Paystack confirms payment.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-gold btn-block"
+                  disabled={busy || images.length < 1}
+                  onClick={payNow}
+                >
+                  {busy ? 'Saving & opening Paystack…' : `Save and pay ${ghs(fee)}`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {step === 6 && <div className="stack"><h3>Review</h3>
           <p>Status: <Badge tone="warn">{LISTING_STATUS_LABEL[meta?.status ?? 'awaiting_payment']}</Badge></p>
           {paid ? <p>Saving sends the listing to an administrator for (re-)approval. Approved listings are published publicly.</p> : <p>Your listing is not submitted until the listing fee is paid. Go back to the Payment step.</p>}

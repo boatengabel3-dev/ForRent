@@ -16,7 +16,7 @@
   --glass-border: rgba(255,255,255,.68);
   --glass-specular: inset 0 1px 0 rgba(255,255,255,.88);
   --gold-glow: 0 0 26px rgba(229, 186, 88, 0.44);
-  --nav-h: 66px;
+  --nav-h: 74px;
 }
 
 [data-theme="dark"] {

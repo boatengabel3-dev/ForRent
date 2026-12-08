@@ -15,7 +15,7 @@ import { GoogleButton } from './Signup'
 export default function Login() {
   const nav = useNavigate()
   const loc = useLocation() as any
-  const { profile } = useAuth()
+  const { session, profile, loading: authLoading, profileMissing, refreshProfile, signOut } = useAuth()
   const [err, setErr] = useState<string>(() => (loc.state?.oauthError as string) || '')
   const {
     register,
@@ -24,15 +24,16 @@ export default function Login() {
   } = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) })
 
   useEffect(() => {
-    if (profile) {
+    if (!authLoading && profile) {
       const from = loc.state?.from as string | undefined
+      const canEnterAdmin = profile.role === 'admin'
       const target =
-        from && from.startsWith('/') && !from.startsWith('/admin')
+        from && from.startsWith('/') && (!from.startsWith('/admin') || canEnterAdmin)
           ? from
           : homeFor(profile.role)
       nav(target, { replace: true })
     }
-  }, [profile, loc.state, nav])
+  }, [authLoading, profile, loc.state, nav])
 
   const onSubmit = async (v: z.infer<typeof loginSchema>) => {
     setErr('')
@@ -93,6 +94,22 @@ export default function Login() {
             <p className="alert" style={{ marginBottom: '1rem' }}>
               Connect Supabase credentials in environment settings to sign in.
             </p>
+          )}
+
+          {!authLoading && session && !profile && profileMissing && (
+            <div className="alert bad stack" style={{ marginBottom: '1rem', gap: '.5rem' }}>
+              <span>
+                Signed in as <strong>{session.user.email}</strong>, but your profile row was not found in Supabase.
+              </span>
+              <div className="row" style={{ gap: '.5rem' }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => void refreshProfile()}>
+                  Retry profile check
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              </div>
+            </div>
           )}
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate>

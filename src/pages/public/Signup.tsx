@@ -20,7 +20,7 @@ import { signupSchema } from '../../lib/validators'
 import { normalizeGhPhone } from '../../lib/format'
 import { FEATURED_CITIES, PROPERTY_TYPES } from '../../lib/constants'
 import { MEDIA } from '../../lib/media'
-import { Logo, Kente } from '../../components/Common'
+import { Logo } from '../../components/Common'
 
 export function AuthArt({ title }: { title: string }) {
   return (
@@ -42,9 +42,7 @@ export function AuthArt({ title }: { title: string }) {
           A home is more than an address. Find the one that fits your life, or help someone find
           yours.
         </p>
-        <div className="auth-art-kente">
-          <Kente thick />
-        </div>
+        <span className="oval-divider oval-divider--left" aria-hidden="true" />
       </div>
     </aside>
   )

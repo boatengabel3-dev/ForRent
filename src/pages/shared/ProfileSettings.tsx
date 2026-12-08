@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CreditCard,
   Heart,
+  LogOut,
   MapPin,
   Mic,
   ShieldCheck,
@@ -20,12 +21,16 @@ import { normalizeGhPhone } from '../../lib/format'
 import { useToast } from '../../lib/toast'
 import { errMsg } from '../../lib/hooks'
 import { Badge, PageSkeleton } from '../../components/Common'
+import { ThemeToggle } from '../../components/ThemeToggle'
+import { AccessibilityBar } from '../../components/AccessibilityBar'
 import { PROPERTY_TYPES, statusTone } from '../../lib/constants'
+import { TourLauncher } from '../../features/tour/TourLauncher'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 
 const IMG_OK = ['image/jpeg', 'image/png', 'image/webp']
 
 export default function ProfileSettings() {
-  const { profile, refreshProfile } = useAuth()
+  const { profile, refreshProfile, signOut } = useAuth()
   const toast = useToast()
   const isL = profile?.role === 'landlord'
   const isAdmin = profile?.role === 'admin'
@@ -184,13 +189,19 @@ export default function ProfileSettings() {
           </div>
         </div>
 
-        <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="row" style={{ gap: '.55rem', flexWrap: 'wrap' }}>
+          <AccessibilityBar />
+          <ThemeToggle />
+          <TourLauncher variant="button" label="Replay Platform Tour" />
           <Link to="/payments" className="btn btn-ghost btn-sm">
             <Wallet size={15} /> Payment History
           </Link>
           <Link to="/notifications" className="btn btn-gold btn-sm">
             <Bell size={15} /> Alerts
           </Link>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
+            <LogOut size={15} /> Log out
+          </button>
         </div>
       </div>
 
@@ -239,7 +250,7 @@ export default function ProfileSettings() {
           </span>
           <ChevronRight size={16} opacity={0.6} />
         </Link>
-        <Link to="/pay" className="lg-account-row">
+        <Link to="/pay" className="lg-account-row" data-tour={TOUR_ANCHORS.SETTINGS_ACCESS_CARD}>
           <span className="row" style={{ gap: '.7rem' }}>
             <CreditCard size={17} color="#E5BA58" />
             <span>Access Pass</span>
@@ -249,7 +260,7 @@ export default function ProfileSettings() {
       </nav>
 
       <div className="grid g2" style={{ alignItems: 'start' }}>
-        <form className="card" onSubmit={handleSubmit(save)}>
+        <form className="card" onSubmit={handleSubmit(save)} data-tour={TOUR_ANCHORS.SETTINGS_PROFILE_FORM}>
           <h3>Account &amp; rental preferences</h3>
           <div className="field">
             <label htmlFor="p-n">Full name</label>
@@ -366,7 +377,7 @@ export default function ProfileSettings() {
           </div>
 
           {isL && (
-            <div className="card stack" style={{ gap: '.75rem' }}>
+            <div className="card stack" style={{ gap: '.75rem' }} data-tour={TOUR_ANCHORS.SETTINGS_ID_VERIFY}>
               <div className="row between">
                 <h3 style={{ margin: 0 }}>Identity verification</h3>
                 <Badge tone={statusTone(extra.data?.verification_status)}>

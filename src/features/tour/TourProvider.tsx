@@ -33,7 +33,7 @@ export interface TourContextValue {
   activeStep: TourStep | null
   stepIndex: number
   isOpen: boolean
-  defaultTourId: TourId
+  defaultTourId: TourId | null
   checklistDismissed: boolean
   hasFinishedRoleTour: boolean
   startTour: (tourId?: TourId) => void
@@ -50,7 +50,7 @@ export const TourContext = createContext<TourContextValue>({
   activeStep: null,
   stepIndex: 0,
   isOpen: false,
-  defaultTourId: 'visitor',
+  defaultTourId: null,
   checklistDismissed: false,
   hasFinishedRoleTour: false,
   startTour: () => {},
@@ -69,14 +69,21 @@ const EMPTY_PROGRESS: TourProgressRecord = {
   checklist_dismissed: false,
 }
 
-function localKey(userId: string | null | undefined, role: TourRole) {
-  return userId
-    ? `forrent_tour_${userId}_${role}_v${TOUR_VERSION}`
-    : `forrent_tour_visitor_v${TOUR_VERSION}`
+const NEW_USER_WINDOW_MS = 24 * 60 * 60 * 1000
+
+function isNewlySignedUpUser(createdAt?: string | null): boolean {
+  if (!createdAt) return false
+  const ts = Date.parse(createdAt)
+  if (!Number.isFinite(ts)) return false
+  return Date.now() - ts <= NEW_USER_WINDOW_MS
+}
+
+function localKey(userId: string, role: TourRole) {
+  return `forrent_tour_${userId}_${role}_v${TOUR_VERSION}`
 }
 
 function readLocalProgress(userId: string | null | undefined, role: TourRole): TourProgressRecord {
-  if (typeof window === 'undefined') return EMPTY_PROGRESS
+  if (!userId || typeof window === 'undefined') return EMPTY_PROGRESS
   try {
     const raw = window.localStorage.getItem(localKey(userId, role))
     if (!raw) return EMPTY_PROGRESS
@@ -97,7 +104,7 @@ function writeLocalProgress(
   role: TourRole,
   rec: Partial<TourProgressRecord>,
 ) {
-  if (typeof window === 'undefined') return
+  if (!userId || typeof window === 'undefined') return
   try {
     const prev = readLocalProgress(userId, role)
     window.localStorage.setItem(localKey(userId, role), JSON.stringify({ ...prev, ...rec }))
@@ -107,6 +114,7 @@ function writeLocalProgress(
 }
 
 const BLOCKED_ROUTES = [
+  '/',
   '/pay',
   '/payment/callback',
   '/login',
@@ -150,37 +158,46 @@ export function TourProvider({ children }: { children: ReactNode }) {
     ],
   )
 
-  const currentRole: TourRole = useMemo(() => {
-    if (!profile) return 'visitor'
+  const currentRole: TourRole | null = useMemo(() => {
+    if (!profile) return null
     if (profile.role === 'admin' && loc.pathname.startsWith('/admin')) return 'admin'
     if (profile.role === 'admin') return 'tenant'
     return profile.role
   }, [profile, loc.pathname])
 
-  const defaultTourId: TourId = currentRole
+  const defaultTourId: TourId | null = currentRole
 
   const [progress, setProgress] = useState<TourProgressRecord>(EMPTY_PROGRESS)
   const [progressLoaded, setProgressLoaded] = useState(false)
+  const [hasDbRecord, setHasDbRecord] = useState(false)
   const [activeTourId, setActiveTourId] = useState<TourId | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
 
   const autoStartedForKey = useRef<string | null>(null)
   const prevFocusRef = useRef<HTMLElement | null>(null)
 
-  // Reset active tour cleanly if user logs out or switches role
+  // Reset active tour cleanly if user logs out or switches account
   useEffect(() => {
     setActiveTourId(null)
     setStepIndex(0)
   }, [profile?.id])
 
-  // Load persisted tour progress
+  // Load persisted tour progress for signed-in accounts only
   useEffect(() => {
     let alive = true
-    const roleForDb: TourRole = profile ? profile.role : 'visitor'
-    const local = readLocalProgress(profile?.id, roleForDb)
+    if (!profile) {
+      setProgress(EMPTY_PROGRESS)
+      setHasDbRecord(false)
+      setProgressLoaded(true)
+      return
+    }
 
-    if (!profile || !isConfigured) {
+    const roleForDb: TourRole = profile.role
+    const local = readLocalProgress(profile.id, roleForDb)
+
+    if (!isConfigured) {
       setProgress(local)
+      setHasDbRecord(local.completed || local.skipped)
       setProgressLoaded(true)
       return
     }
@@ -199,6 +216,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         if (!alive) return
         if (error) {
           setProgress(local)
+          setHasDbRecord(local.completed || local.skipped)
         } else if (data) {
           const merged: TourProgressRecord = {
             completed: Boolean(data.completed) || local.completed,
@@ -207,12 +225,17 @@ export function TourProvider({ children }: { children: ReactNode }) {
             checklist_dismissed: Boolean(data.checklist_dismissed) || local.checklist_dismissed,
           }
           setProgress(merged)
+          setHasDbRecord(true)
           writeLocalProgress(profile.id, roleForDb, merged)
         } else {
           setProgress(local)
+          setHasDbRecord(local.completed || local.skipped)
         }
       } catch {
-        if (alive) setProgress(local)
+        if (alive) {
+          setProgress(local)
+          setHasDbRecord(local.completed || local.skipped)
+        }
       } finally {
         if (alive) setProgressLoaded(true)
       }
@@ -232,8 +255,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
         skipped_at?: string
       },
     ) => {
-      writeLocalProgress(profile?.id, roleToSave, patch)
-      if (!profile?.id || !isConfigured) return
+      if (!profile?.id) return
+      writeLocalProgress(profile.id, roleToSave, patch)
+      if (!isConfigured) return
       try {
         const payload: Record<string, unknown> = {
           user_id: profile.id,
@@ -267,11 +291,13 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const isMainRoleTour = (id: TourId): id is TourRole =>
-    id === 'visitor' || id === 'tenant' || id === 'landlord' || id === 'admin'
+    id === 'tenant' || id === 'landlord' || id === 'admin'
 
   const startTour = useCallback(
     (tourId?: TourId) => {
+      if (!profile) return
       const targetId = tourId ?? defaultTourId
+      if (!targetId) return
       const cfg = tours[targetId]
       if (!cfg || !cfg.steps.length) return
 
@@ -281,6 +307,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
       const firstStep = cfg.steps[0]
       if (firstStep.route && loc.pathname !== firstStep.route) {
+        if (typeof window !== 'undefined') window.scrollTo(0, 0)
         nav(firstStep.route)
       }
 
@@ -294,17 +321,17 @@ export function TourProvider({ children }: { children: ReactNode }) {
         })
       }
     },
-    [defaultTourId, tours, loc.pathname, nav, persistProgress],
+    [profile, defaultTourId, tours, loc.pathname, nav, persistProgress],
   )
 
   const activeTour = activeTourId ? tours[activeTourId] ?? null : null
   const activeStep = activeTour ? activeTour.steps[stepIndex] ?? null : null
 
   const completeTour = useCallback(() => {
-    if (!activeTour) return
+    if (!activeTour || !profile) return
     const lastId = activeTour.steps[activeTour.steps.length - 1]?.id ?? null
     if (isMainRoleTour(activeTour.id)) {
-      const roleKey = profile ? profile.role : 'visitor'
+      const roleKey = profile.role
       setProgress((prev) => ({ ...prev, completed: true, last_step_id: lastId }))
       void persistProgress(roleKey, {
         completed: true,
@@ -319,10 +346,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [activeTour, profile, persistProgress, restoreFocus])
 
   const skipTour = useCallback(() => {
-    if (!activeTour) return
+    if (!activeTour || !profile) return
     const curStepId = activeTour.steps[stepIndex]?.id ?? null
     if (isMainRoleTour(activeTour.id)) {
-      const roleKey = profile ? profile.role : 'visitor'
+      const roleKey = profile.role
       setProgress((prev) => ({ ...prev, skipped: true, last_step_id: curStepId }))
       void persistProgress(roleKey, {
         skipped: true,
@@ -337,7 +364,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   const goToStep = useCallback(
     (nextIndex: number) => {
-      if (!activeTour) return
+      if (!activeTour || !profile) return
       if (nextIndex >= activeTour.steps.length) {
         completeTour()
         return
@@ -345,11 +372,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
       if (nextIndex < 0) return
       const step = activeTour.steps[nextIndex]
       if (step.route && loc.pathname !== step.route) {
+        if (typeof window !== 'undefined') window.scrollTo(0, 0)
         nav(step.route)
       }
       setStepIndex(nextIndex)
       if (isMainRoleTour(activeTour.id)) {
-        const roleKey = profile ? profile.role : 'visitor'
+        const roleKey = profile.role
         setProgress((prev) => ({ ...prev, last_step_id: step.id }))
         void persistProgress(roleKey, { last_step_id: step.id })
       }
@@ -361,33 +389,39 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const prevStep = useCallback(() => goToStep(stepIndex - 1), [goToStep, stepIndex])
 
   const dismissChecklist = useCallback(() => {
-    const roleKey: TourRole = profile ? profile.role : 'visitor'
+    if (!profile) return
     setProgress((prev) => ({ ...prev, checklist_dismissed: true }))
-    void persistProgress(roleKey, { checklist_dismissed: true })
+    void persistProgress(profile.role, { checklist_dismissed: true })
   }, [profile, persistProgress])
 
   const resetChecklist = useCallback(() => {
-    const roleKey: TourRole = profile ? profile.role : 'visitor'
+    if (!profile) return
     setProgress((prev) => ({ ...prev, checklist_dismissed: false }))
-    void persistProgress(roleKey, { checklist_dismissed: false })
+    void persistProgress(profile.role, { checklist_dismissed: false })
   }, [profile, persistProgress])
 
-  // Auto-start once for brand-new users of the active role on safe landing pages
+  // Auto-start ONLY for newly signed-up users when signing in on safe workspace routes.
+  // Existing / older users can start the tour optionally anytime from the Tour button or Getting Started checklist.
   useEffect(() => {
-    if (authLoading || profileMissing || !progressLoaded) return
+    if (!profile || authLoading || profileMissing || !progressLoaded) return
     if (activeTourId) return
-    if (profile?.account_status === 'suspended') return
-    if (progress.completed || progress.skipped) return
+    if (profile.account_status === 'suspended') return
+    if (progress.completed || progress.skipped || hasDbRecord) return
+    if (!isNewlySignedUpUser(profile.created_at)) return
 
-    if (BLOCKED_ROUTES.some((r) => loc.pathname === r || loc.pathname.startsWith(`${r}/`))) return
+    if (
+      BLOCKED_ROUTES.some((r) =>
+        r === '/' ? loc.pathname === '/' : loc.pathname === r || loc.pathname.startsWith(`${r}/`),
+      )
+    ) {
+      return
+    }
 
-    const roleAutoKey = `${profile?.id ?? 'anon'}:${profile?.role ?? 'visitor'}:v${TOUR_VERSION}`
+    const roleAutoKey = `${profile.id}:${profile.role}:v${TOUR_VERSION}`
     if (autoStartedForKey.current === roleAutoKey) return
 
     let allowedOnRoute = false
-    if (!profile) {
-      allowedOnRoute = loc.pathname === '/'
-    } else if (profile.role === 'admin') {
+    if (profile.role === 'admin') {
       allowedOnRoute = loc.pathname === '/admin'
     } else if (profile.role === 'landlord') {
       allowedOnRoute =
@@ -406,17 +440,18 @@ export function TourProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => {
       if (hasBlockingModalOpen()) return
       autoStartedForKey.current = roleAutoKey
-      startTour(profile ? (profile.role === 'admin' ? 'admin' : profile.role) : 'visitor')
+      startTour(profile.role === 'admin' ? 'admin' : profile.role)
     }, 800)
 
     return () => window.clearTimeout(timer)
   }, [
+    profile,
     authLoading,
     profileMissing,
     progressLoaded,
     progress.completed,
     progress.skipped,
-    profile,
+    hasDbRecord,
     regionReady,
     hasChosenRegion,
     loc.pathname,

@@ -28,6 +28,18 @@ import {
   getPageGuideInfo,
   type PageGuideInfo,
 } from '../lib/pageGuideContext'
+import { TOUR_ANCHORS } from '../features/tour/anchors'
+
+const AI_VOICE_MUTED_KEY = 'forrent_ai_voice_muted'
+
+function readSavedVoiceMuted(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(AI_VOICE_MUTED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 interface TranscriptEntry {
   id: string
@@ -135,6 +147,7 @@ export function TwiVoiceGuide() {
   const [autoDescribe, setAutoDescribe] = useState(false)
   const [liveStatus, setLiveStatus] = useState<'idle' | 'connecting' | 'listening' | 'speaking'>('idle')
   const [muted, setMuted] = useState(false)
+  const [voiceMuted, setVoiceMuted] = useState<boolean>(() => readSavedVoiceMuted())
   const [textInput, setTextInput] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [entries, setEntries] = useState<TranscriptEntry[]>([])
@@ -145,15 +158,18 @@ export function TwiVoiceGuide() {
   const wakeRecRef = useRef<any>(null)
   const wakeEnabledRef = useRef(false)
   const liveStatusRef = useRef(liveStatus)
+  const voiceMutedRef = useRef(voiceMuted)
   const pendingPromptRef = useRef<string | null>(null)
   const wsReadyRef = useRef(false)
   const lastNavKeyRef = useRef(`${loc.pathname}${loc.search}`)
   const lastWakeAtRef = useRef(0)
   const threadEndRef = useRef<HTMLDivElement | null>(null)
+  const fpBodyRef = useRef<HTMLElement | null>(null)
   const twiSpeechRef = useRef<TwiSpeechController | null>(null)
 
   wakeEnabledRef.current = wakeEnabled
   liveStatusRef.current = liveStatus
+  voiceMutedRef.current = voiceMuted
 
   const isVisible = isRouteOpen || panelOpen
 
@@ -178,6 +194,10 @@ export function TwiVoiceGuide() {
 
   useEffect(() => {
     if (!isVisible) return
+    if (entries.length === 0 || document.querySelector('.tour-root')) {
+      if (fpBodyRef.current) fpBodyRef.current.scrollTop = 0
+      return
+    }
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [entries.length, isVisible])
 
@@ -200,6 +220,7 @@ export function TwiVoiceGuide() {
   const speakBrowserTwi = useCallback(
     (text: string, showCards?: boolean) => {
       addEntry('assistant', text, showCards)
+      if (voiceMutedRef.current) return
       if (!twiSpeechRef.current) {
         twiSpeechRef.current = new TwiSpeechController()
       }
@@ -392,7 +413,9 @@ export function TwiVoiceGuide() {
                 pendingPromptRef.current = null
               }
             } else if (msg.type === 'audio' && typeof msg.data === 'string') {
-              player.enqueuePcm24k(msg.data)
+              if (!voiceMutedRef.current) {
+                player.enqueuePcm24k(msg.data)
+              }
             } else if (msg.type === 'interrupted') {
               player.interrupt()
             } else if (msg.type === 'input_transcript' && msg.text) {
@@ -599,6 +622,7 @@ export function TwiVoiceGuide() {
     if (!isVisible) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (document.querySelector('.tour-root')) return
         closeFullPageChat()
       }
     }
@@ -689,6 +713,23 @@ export function TwiVoiceGuide() {
     micRef.current?.setMuted(next)
   }
 
+  const toggleVoiceMuted = () => {
+    setVoiceMuted((prev) => {
+      const next = !prev
+      voiceMutedRef.current = next
+      try {
+        window.localStorage.setItem(AI_VOICE_MUTED_KEY, next ? '1' : '0')
+      } catch {
+        // ignore storage quota failures
+      }
+      if (next) {
+        stopBrowserSpeech()
+        playerRef.current?.interrupt()
+      }
+      return next
+    })
+  }
+
   if (!isVisible) return null
 
   const statusText =
@@ -749,18 +790,33 @@ export function TwiVoiceGuide() {
             )}
             <button
               type="button"
+              className={`twi-toggle-btn${voiceMuted ? ' muted' : ' on'}`}
+              aria-pressed={voiceMuted}
+              aria-label={voiceMuted ? 'Unmute AI voice responses' : 'Mute AI voice responses'}
+              title={
+                voiceMuted
+                  ? 'AI voice responses muted — tap to unmute'
+                  : 'AI voice responses on — tap to mute'
+              }
+              onClick={toggleVoiceMuted}
+            >
+              {voiceMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              <span>{voiceMuted ? 'AI Audio: Muted' : 'AI Audio: ON'}</span>
+            </button>
+            <button
+              type="button"
               className={`twi-toggle-btn${autoDescribe ? ' on' : ''}`}
               aria-pressed={autoDescribe}
               onClick={() => setAutoDescribe((v) => !v)}
             >
-              <Volume2 size={14} />
+              <BookOpen size={14} />
               <span>Auto-guide: {autoDescribe ? 'ON' : 'OFF'}</span>
             </button>
             {liveStatus !== 'idle' && (
               <>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={toggleMute}>
                   {muted ? <MicOff size={14} /> : <Mic size={14} />}
-                  <span>{muted ? 'Unmute' : 'Mute'}</span>
+                  <span>{muted ? 'Unmute mic' : 'Mute mic'}</span>
                 </button>
                 <button type="button" className="btn btn-danger btn-sm" onClick={stopLiveSession}>
                   <VolumeX size={14} />
@@ -772,9 +828,9 @@ export function TwiVoiceGuide() {
         </div>
       </header>
 
-      <main className="twi-fp-body">
+      <main className="twi-fp-body" ref={fpBodyRef}>
         <div className="twi-fp-thread">
-          <section className="twi-fp-intro">
+          <section className="twi-fp-intro" data-tour={TOUR_ANCHORS.AI_CHAT_MAIN}>
             <div className="twi-fp-intro-copy">
               <h2>Akwaaba! Your Twi &amp; English rental guide</h2>
               <p>

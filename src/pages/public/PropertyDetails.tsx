@@ -24,6 +24,7 @@ import { FlyIn } from '../../components/Motion3D'
 import { PageMeta } from '../../components/MetadataManager'
 import { TranslatePanel } from '../../components/TranslatePanel'
 import { AudioTranscribeControl } from '../../components/AudioTranscribeControl'
+import { ViewingBookingSheet } from '../../components/ViewingBookingSheet'
 import {
   cleanUtilitiesNote,
   extractRentPeriod,
@@ -38,9 +39,6 @@ import { useToast } from '../../lib/toast'
 
 const PropertyDetailMap = lazy(() =>
   import('../../components/PropertyMap').then((m) => ({ default: m.PropertyDetailMap })),
-)
-const ViewingBookingSheet = lazy(() =>
-  import('../../components/ViewingBookingSheet').then((m) => ({ default: m.ViewingBookingSheet })),
 )
 
 export default function PropertyDetails() {
@@ -461,19 +459,17 @@ export default function PropertyDetails() {
       </div>
 
       {bookingOpen && (
-        <Suspense fallback={null}>
-          <ViewingBookingSheet
-            property={{
-              ...p,
-              cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
-              landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
-            }}
-            open={bookingOpen}
-            onClose={() => setBookingOpen(false)}
-            initialStage="calendar"
-            onContactOwner={() => setContactOpen(true)}
-          />
-        </Suspense>
+        <ViewingBookingSheet
+          property={{
+            ...p,
+            cover_url: imgs[0]?.image_url ?? p.cover_url ?? null,
+            landlord_verified: Boolean(p.landlord?.verified ?? p.landlord_verified),
+          }}
+          open={bookingOpen}
+          onClose={() => setBookingOpen(false)}
+          initialStage="calendar"
+          onContactOwner={() => setContactOpen(true)}
+        />
       )}
       <ContactModal
         open={contactOpen}

@@ -14,6 +14,8 @@ import { LISTING_STATUS_LABEL, statusTone, typeLabel, LANDLORD_FEE_FALLBACK } fr
 import { startCheckout } from '../../lib/payments'
 import { useToast } from '../../lib/toast'
 import { errMsg, useSettings } from '../../lib/hooks'
+import { GettingStarted } from '../../features/tour/GettingStarted'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 
 export default function Landlord({ page }: { page: string }) {
   if (page === 'analytics') return <Analytics />
@@ -69,36 +71,46 @@ function MyProperties() {
     }
   }
   return (
-    <AnimatePresence mode="wait">
-      {q.isLoading ? (
-        <TableSkeleton key="ll-props-skel" rows={4} cols={5} />
-      ) : !q.data?.length ? (
-        <motion.div key="ll-props-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <Empty title="You have not added a property yet">
-            <Link className="btn btn-gold" to="/landlord/properties/new">
-              Add your first property
-            </Link>
-          </Empty>
-        </motion.div>
-      ) : (
-        <motion.div
-          key="ll-props-data"
-          className="stack"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.24 }}
-        >
-      <div className="row between">
-        <p className="muted" style={{ margin: 0 }}>
-          {q.data.length} {q.data.length === 1 ? 'listing' : 'listings'}
-        </p>
-        <Link className="btn btn-gold btn-sm" to="/landlord/properties/new">
-          <Plus size={15} />
-          Add Property
-        </Link>
-      </div>
-      <div className="table-wrap">
+    <div className="stack" style={{ gap: '1.15rem' }}>
+      <GettingStarted />
+      <AnimatePresence mode="wait">
+        {q.isLoading ? (
+          <TableSkeleton key="ll-props-skel" rows={4} cols={5} />
+        ) : !q.data?.length ? (
+          <motion.div key="ll-props-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Empty title="You have not added a property yet">
+              <Link
+                className="btn btn-gold"
+                to="/landlord/properties/new"
+                data-tour={TOUR_ANCHORS.LANDLORD_ADD}
+              >
+                Add your first property
+              </Link>
+            </Empty>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="ll-props-data"
+            className="stack"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+          >
+        <div className="row between">
+          <p className="muted" style={{ margin: 0 }}>
+            {q.data.length} {q.data.length === 1 ? 'listing' : 'listings'}
+          </p>
+          <Link
+            className="btn btn-gold btn-sm"
+            to="/landlord/properties/new"
+            data-tour={TOUR_ANCHORS.LANDLORD_ADD}
+          >
+            <Plus size={15} />
+            Add Property
+          </Link>
+        </div>
+        <div className="table-wrap" data-tour={TOUR_ANCHORS.LANDLORD_TABLE}>
         <table className="tbl">
           <thead>
             <tr>
@@ -182,9 +194,10 @@ function MyProperties() {
           </tbody>
         </table>
       </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 
@@ -280,24 +293,25 @@ function Inquiries() {
     qc.invalidateQueries({ queryKey: ['landlord-inquiries'] })
   }
   return (
-    <AnimatePresence mode="wait">
-      {q.isLoading ? (
-        <DashboardCardSkeleton key="ll-inq-skel" count={2} />
-      ) : !q.data?.length ? (
-        <motion.div key="ll-inq-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <Empty title="No enquiries yet">
-            <p>When a tenant messages you about a listing it will appear here.</p>
-          </Empty>
-        </motion.div>
-      ) : (
-        <motion.div
-          key="ll-inq-data"
-          className="stack"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.24 }}
-        >
+    <div className="stack" data-tour={TOUR_ANCHORS.LANDLORD_INQUIRIES_MAIN}>
+      <AnimatePresence mode="wait">
+        {q.isLoading ? (
+          <DashboardCardSkeleton key="ll-inq-skel" count={2} />
+        ) : !q.data?.length ? (
+          <motion.div key="ll-inq-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Empty title="No enquiries yet">
+              <p>When a tenant messages you about a listing it will appear here.</p>
+            </Empty>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="ll-inq-data"
+            className="stack"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+          >
       {q.data.map((i: any) => (
         <div className="card flat" key={i.id}>
           <div className="row between">
@@ -371,5 +385,6 @@ function Inquiries() {
         </motion.div>
       )}
     </AnimatePresence>
+    </div>
   )
 }

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { useAuth, homeFor } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
-import { useEntitled, useNotifications } from '../lib/hooks'
+import { useNotifications } from '../lib/hooks'
 import { isConfigured } from '../lib/supabase'
 import {
   getAdminRestrictionReason,
@@ -34,13 +34,15 @@ import {
   isRestrictedAdminHost,
   isSupabaseUrlLive,
 } from '../lib/adminAccess'
-import { Logo, PageSkeleton, Kente } from './Common'
+import { Logo, PageSkeleton } from './Common'
 import { NavigationMenu } from './NavigationMenu'
 import { GyeNyameBackground, GyeNyameSymbol } from './PaymentBrandMarks'
 import { Stage3D } from './Motion3D'
 import { PWAInstallButton } from './PWAInstallButton'
 import { ThemeToggle } from './ThemeToggle'
 import { AccessibilityBar } from './AccessibilityBar'
+import { TourLauncher } from '../features/tour/TourLauncher'
+import { TOUR_ANCHORS } from '../features/tour/anchors'
 import type { Role } from '../lib/types'
 
 interface NavTab {
@@ -56,8 +58,7 @@ export function Navbar() {
 export function Footer() {
   const { profile } = useAuth()
   return (
-    <footer className="footer">
-      <Kente thick />
+    <footer className="footer footer--oval">
       <GyeNyameSymbol className="footer-gye-nyame" />
       <div className="container cols">
         <div className="footer-brand-col">
@@ -88,6 +89,7 @@ export function Footer() {
           <Link to="/guide">User &amp; Booking Guide</Link>
           {profile ? (
             <>
+              <TourLauncher variant="link" label="Take guided tour" />
               <Link to="/help">Help centre</Link>
               <Link to="/faq">FAQ</Link>
               <Link to="/contact">Contact us</Link>
@@ -197,6 +199,7 @@ export function RequireAccess() {
   if (!regionReady) return <PageSkeleton />
   if (
     !hasChosenRegion &&
+    guard.profile.role !== 'admin' &&
     loc.pathname !== '/explore-cities' &&
     loc.pathname !== '/regions'
   ) {
@@ -452,18 +455,18 @@ export function ProtectedRoute({ role }: { role: Role }) {
 }
 
 const ADMIN_NAV = [
-  { to: '/admin', label: 'Overview', icon: SlidersHorizontal, end: true },
-  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin', label: 'Overview', icon: SlidersHorizontal, end: true, dataTour: TOUR_ANCHORS.ADMIN_NAV_OVERVIEW },
+  { to: '/admin/users', label: 'Users', icon: Users, dataTour: TOUR_ANCHORS.ADMIN_NAV_USERS },
   { to: '/admin/tenants', label: 'Tenants', icon: User },
   { to: '/admin/landlords', label: 'Landlords', icon: UserCheck },
   { to: '/admin/properties', label: 'Properties', icon: Building2 },
-  { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck },
+  { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck, dataTour: TOUR_ANCHORS.ADMIN_NAV_APPROVALS },
   { to: '/admin/payments', label: 'Payments', icon: Wallet },
   { to: '/admin/revenue', label: 'Revenue Analytics', icon: TrendingUp },
-  { to: '/admin/reports', label: 'Reported Listings', icon: Flag },
+  { to: '/admin/reports', label: 'Reported Listings', icon: Flag, dataTour: TOUR_ANCHORS.ADMIN_NAV_REPORTS },
   { to: '/admin/announcements', label: 'Notifications', icon: Megaphone },
   { to: '/admin/content', label: 'Content', icon: FileText },
-  { to: '/admin/settings', label: 'System Settings', icon: Settings },
+  { to: '/admin/settings', label: 'System Settings', icon: Settings, dataTour: TOUR_ANCHORS.ADMIN_NAV_SETTINGS },
   { to: '/admin/audit', label: 'Audit Logs', icon: ScrollText },
 ]
 
@@ -491,7 +494,7 @@ export function AdminLayout() {
         <Logo to="/home" />
         <span className="badge gold role-pill">Administrator</span>
         {ADMIN_NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>
+          <NavLink key={n.to} to={n.to} end={n.end} data-tour={n.dataTour} onClick={() => setOpen(false)}>
             <n.icon size={18} />
             {n.label}
           </NavLink>
@@ -534,6 +537,7 @@ export function AdminLayout() {
               <AccessibilityBar compact />
             </div>
             <ThemeToggle compact />
+            <TourLauncher variant="icon" tourId="admin" label="Admin tour" />
             <PWAInstallButton variant="topbar" />
 
             <Link to="/settings" className="topbar-user hide-m" aria-label="Profile settings">

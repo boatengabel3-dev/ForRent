@@ -29,7 +29,6 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { Kente } from '../../components/Common'
 import { PageMeta } from '../../components/MetadataManager'
 
 type GuideMode = 'navigation' | 'booking'
@@ -357,7 +356,7 @@ export default function PlatformGuide() {
       />
 
       {/* Formal Editorial Header */}
-      <section className="guide-hero">
+      <section className="guide-hero guide-hero--oval">
         <div className="container guide-hero-inner">
           <div className="guide-hero-copy">
             <div className="guide-eyebrow">
@@ -395,7 +394,6 @@ export default function PlatformGuide() {
             </button>
           </div>
         </div>
-        <Kente />
       </section>
 
       {/* Main Interactive Walkthrough */}

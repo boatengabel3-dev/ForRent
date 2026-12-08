@@ -15,9 +15,11 @@ import type { PropertyCardData } from '../lib/types'
 export function PropertyCard({
   p,
   onQuickView,
+  dataTour,
 }: {
   p: PropertyCardData
   onQuickView?: (p: PropertyCardData) => void
+  dataTour?: string
 }) {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -40,7 +42,7 @@ export function PropertyCard({
 
   return (
     <Tilt3DCard intensity={6} lift={-5}>
-      <article className="prop-card">
+      <article className="prop-card" data-tour={dataTour}>
         <div className="prop-media">
           {displayImg ? (
             <img

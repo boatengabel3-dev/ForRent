@@ -1,10 +1,4 @@
 export const TOUR_ANCHORS = {
-  // Welcome / Visitor
-  WELCOME_CTA: 'welcome-cta',
-  WELCOME_LOGIN: 'welcome-login',
-  WELCOME_SIGNUP: 'welcome-signup',
-  WELCOME_ABOUT: 'welcome-about',
-
   // Primary Navigation & Shell
   NAV_HOME: 'nav-home',
   NAV_EXPLORE: 'nav-explore',
@@ -31,15 +25,23 @@ export const TOUR_ANCHORS = {
   EXPLORE_SEARCH: 'explore-search',
   EXPLORE_FILTERS: 'explore-filters',
   EXPLORE_MAP_BTN: 'explore-map-btn',
+  EXPLORE_RESULTS: 'explore-results',
   PROPERTY_CARD: 'property-card',
 
-  // Settings
+  // Destination Page Workspaces (so the tour opens and shows each actual page)
+  SAVED_PAGE_MAIN: 'saved-page-main',
+  AI_CHAT_MAIN: 'ai-chat-main',
+  NOTIFICATIONS_MAIN: 'notifications-main',
+
+  // Settings & Profile
   SETTINGS_PROFILE_FORM: 'settings-profile-form',
+  SETTINGS_ACCESS_CARD: 'settings-access-card',
   SETTINGS_ID_VERIFY: 'settings-id-verify',
 
   // Landlord
   LANDLORD_ADD: 'landlord-add',
   LANDLORD_TABLE: 'landlord-table',
+  LANDLORD_INQUIRIES_MAIN: 'landlord-inquiries-main',
   WIZARD_VOICE_BAR: 'wizard-voice-bar',
   WIZARD_STEPS: 'wizard-steps',
   WIZARD_STEP_PAYMENT: 'wizard-step-payment',

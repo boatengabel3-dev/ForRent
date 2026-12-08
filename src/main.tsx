@@ -15,6 +15,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/components.css'
 import './styles/dashboard.css'
+import './styles/tour.css'
 
 if (import.meta.env.PROD) {
   let reloading = false

@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarX,
   ClipboardCheck,
+  Compass,
   Download,
   Flag,
   Home,
@@ -34,6 +35,7 @@ import { csv, download, fmtDate, fmtDateTime, ghs } from '../../lib/format'
 import { LISTING_STATUS_LABEL, statusTone, typeLabel } from '../../lib/constants'
 import { errMsg } from '../../lib/hooks'
 import { useToast } from '../../lib/toast'
+import { TOUR_ANCHORS } from '../../features/tour/anchors'
 
 export default function Admin({ page }: { page: string }) {
   switch (page) {
@@ -153,6 +155,7 @@ function Overview() {
     qc.invalidateQueries({ queryKey: ['admin-website-snapshot'] })
     qc.invalidateQueries({ queryKey: ['admin-analytics'] })
     qc.invalidateQueries({ queryKey: ['admin-ai-metrics'] })
+    qc.invalidateQueries({ queryKey: ['admin-tour-stats'] })
   }
 
   const loadingAll = k.isLoading
@@ -291,7 +294,7 @@ function Overview() {
       </div>
 
       {/* Full Website KPI Grid */}
-      <div className="kpis">
+      <div className="kpis" data-tour={TOUR_ANCHORS.ADMIN_KPIS}>
         <Kpi label="Total users" value={d.total_users ?? 0} icon={<UsersIcon size={14} />} />
         <Kpi label="Tenants" value={d.tenants ?? 0} />
         <Kpi label="Landlords" value={d.landlords ?? 0} />
@@ -446,6 +449,9 @@ function Overview() {
 
       {/* Real-time AI, Voice, Translation & Grounding Metrics */}
       <AiMetricsPanel />
+
+      {/* Guided Tour Adoption & Conversion Analytics */}
+      <TourAnalyticsPanel />
 
       {/* Live Website Activity Panels */}
       <div className="grid g2" style={{ alignItems: 'start' }}>
@@ -632,6 +638,94 @@ function Overview() {
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+/* ---------------- Onboarding Tour Adoption & Conversion Metrics ---------------- */
+function TourAnalyticsPanel() {
+  const q = useQuery({
+    queryKey: ['admin-tour-stats'],
+    queryFn: async () => ((await rpc('admin_tour_stats', {})) ?? null) as {
+      total_started: number
+      total_completed: number
+      total_skipped: number
+      in_progress: number
+      completion_rate: number
+      skip_rate: number
+      drop_offs?: Array<{ step_id: string; count: number }>
+      conversion?: {
+        completers_total: number
+        completers_converted: number
+        completers_rate: number
+        non_completers_total: number
+        non_completers_converted: number
+        non_completers_rate: number
+      }
+    } | null,
+  })
+
+  const d = q.data
+
+  return (
+    <section className="card stack" data-tour={TOUR_ANCHORS.ADMIN_TOUR_ANALYTICS}>
+      <div className="admin-panel-head">
+        <h3>
+          <Compass size={17} color="var(--ink-accent)" />
+          Onboarding Tour Analytics
+        </h3>
+        <span className="small muted">Completion, drop-off steps &amp; first-action conversion</span>
+      </div>
+
+      {q.isLoading ? (
+        <KpiSkeleton count={4} />
+      ) : q.isError ? (
+        <div className="alert">
+          Run migration <code>008_tour_progress.sql</code> in Supabase SQL Editor to enable tour
+          progress analytics.
+        </div>
+      ) : d ? (
+        <>
+          <div className="kpis">
+            <Kpi label="Tours started" value={d.total_started} />
+            <Kpi label="Completion rate" value={`${d.completion_rate}%`} />
+            <Kpi label="Skip rate" value={`${d.skip_rate}%`} />
+            <Kpi label="In progress" value={d.in_progress} />
+          </div>
+
+          <div className="grid g2" style={{ alignItems: 'start' }}>
+            <div className="chart">
+              <h3>Drop-offs by step</h3>
+              <HBars
+                data={(d.drop_offs ?? []).map((item) => ({
+                  label: item.step_id,
+                  value: Number(item.count) || 0,
+                }))}
+              />
+            </div>
+
+            <div className="chart stack" style={{ gap: '.65rem' }}>
+              <h3 style={{ marginBottom: 0 }}>First payment / listing conversion</h3>
+              <p className="small muted" style={{ margin: 0 }}>
+                Compares users who finished the tour against users who skipped or left early.
+              </p>
+              <HBars
+                data={[
+                  {
+                    label: `Completed (${d.conversion?.completers_converted ?? 0}/${d.conversion?.completers_total ?? 0})`,
+                    value: Number(d.conversion?.completers_rate ?? 0),
+                  },
+                  {
+                    label: `Skipped / Incomplete (${d.conversion?.non_completers_converted ?? 0}/${d.conversion?.non_completers_total ?? 0})`,
+                    value: Number(d.conversion?.non_completers_rate ?? 0),
+                  },
+                ]}
+                format={(n) => `${n}%`}
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
+    </section>
   )
 }
 

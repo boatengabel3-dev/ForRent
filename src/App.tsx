@@ -15,11 +15,12 @@ import { MapsQuotaBanner } from './components/MapsQuotaBanner'
 import { WaterGlassTouchEffect } from './components/WaterGlassTouchEffect'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
+import { TourProvider } from './features/tour/TourProvider'
+import { TourOverlay } from './features/tour/TourOverlay'
+
+import { TwiVoiceGuide } from './components/TwiVoiceGuide'
 
 const L = (f: () => Promise<any>) => lazy(f)
-const TwiVoiceGuide = lazy(() =>
-  import('./components/TwiVoiceGuide').then((m) => ({ default: m.TwiVoiceGuide })),
-)
 const Welcome = L(() => import('./pages/public/Welcome'))
 const Home = L(() => import('./pages/public/Home'))
 const PlatformGuide = L(() => import('./pages/public/PlatformGuide'))
@@ -180,9 +181,10 @@ export default function App() {
       <MapsQuotaBanner />
       <OAuthReturnBridge />
       <PushNavigationBridge />
-      <RouteErrorBoundary>
-        <Suspense fallback={<PageSkeleton />}>
-          <Routes>
+      <TourProvider>
+        <RouteErrorBoundary>
+          <Suspense fallback={<PageSkeleton />}>
+            <Routes>
           {/* Entry & Account Authentication */}
           <Route path="/" element={<Welcome />} />
           <Route path="login" element={<Login />} />
@@ -272,12 +274,14 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
+        <Suspense fallback={null}>
+          <TwiVoiceGuide />
         </Suspense>
-      </RouteErrorBoundary>
-      <Suspense fallback={null}>
-        <TwiVoiceGuide />
-      </Suspense>
-      <WaterGlassTouchEffect />
+        <TourOverlay />
+        <WaterGlassTouchEffect />
+      </TourProvider>
     </>
   )
 }

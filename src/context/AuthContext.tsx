@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from '../lib/supabase'
+import { isAdminConsoleAccessible } from '../lib/adminAccess'
 import type { Profile, Role } from '../lib/types'
 
 export interface RoleDiagnostic {
@@ -40,7 +41,8 @@ const Ctx = createContext<Auth>({
 })
 
 export const useAuth = () => useContext(Ctx)
-export const homeFor = (_role?: Role | null) => '/home'
+export const homeFor = (role?: Role | null) =>
+  role === 'admin' && isAdminConsoleAccessible() ? '/admin' : '/home'
 
 const VALID_ROLES = new Set<Role>(['tenant', 'landlord', 'admin'])
 function asRole(v: unknown): Role | null {
@@ -78,6 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileMissing, setProfileMissing] = useState(false)
   const [roleDiagnostic, setRoleDiagnostic] = useState<RoleDiagnostic>(EMPTY_DIAG)
 
+  const prevUidRef = useRef<string | null>(null)
+
   useEffect(() => {
     if (!isConfigured) {
       setLoading(false)
@@ -92,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data }) => {
         if (!mounted) return
+        prevUidRef.current = data.session?.user?.id ?? null
         setSession(data.session)
         if (!data.session) setLoading(false)
       })
@@ -100,19 +105,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession((prev) => {
-        if (!s) {
-          setProfile(null)
-          setProfileMissing(false)
-          setRoleDiagnostic(EMPTY_DIAG)
-          setLoading(false)
-          return null
-        }
-        if (prev?.user?.id !== s.user.id) {
-          setLoading(true)
-        }
-        return s
-      })
+      const nextUid = s?.user?.id ?? null
+      const prevUid = prevUidRef.current
+      prevUidRef.current = nextUid
+
+      if (!s) {
+        setSession(null)
+        setProfile(null)
+        setProfileMissing(false)
+        setRoleDiagnostic(EMPTY_DIAG)
+        setLoading(false)
+        return
+      }
+      if (prevUid !== nextUid) {
+        setLoading(true)
+      }
+      setSession(s)
     })
 
     const onStorage = (e: StorageEvent) => {

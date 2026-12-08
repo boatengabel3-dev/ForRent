@@ -42,16 +42,12 @@ export function TourLauncher({
     return (
       <button
         type="button"
-        className="nav-mobile-link"
+        className="nav-mobile-fs-chip"
         onClick={handleClick}
         data-tour={dataTour}
-        style={{ width: '100%', background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}
       >
-        <span className="row" style={{ gap: '.6rem' }}>
-          <PlayCircle size={17} />
-          <span>{label}</span>
-        </span>
-        <span className="small muted">Replay</span>
+        <PlayCircle size={14} />
+        <span>{label}</span>
       </button>
     )
   }

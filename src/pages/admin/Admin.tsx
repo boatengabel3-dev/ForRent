@@ -686,17 +686,17 @@ function TourAnalyticsPanel() {
       ) : d ? (
         <>
           <div className="kpis">
-            <Kpi label="Tours started" value={d.total_started} />
-            <Kpi label="Completion rate" value={`${d.completion_rate}%`} />
-            <Kpi label="Skip rate" value={`${d.skip_rate}%`} />
-            <Kpi label="In progress" value={d.in_progress} />
+            <Kpi label="Tours started" value={d.total_started ?? 0} />
+            <Kpi label="Completion rate" value={`${d.completion_rate ?? 0}%`} />
+            <Kpi label="Skip rate" value={`${d.skip_rate ?? 0}%`} />
+            <Kpi label="In progress" value={d.in_progress ?? 0} />
           </div>
 
           <div className="grid g2" style={{ alignItems: 'start' }}>
             <div className="chart">
               <h3>Drop-offs by step</h3>
               <HBars
-                data={(d.drop_offs ?? []).map((item) => ({
+                data={(Array.isArray(d.drop_offs) ? d.drop_offs : []).map((item) => ({
                   label: item.step_id,
                   value: Number(item.count) || 0,
                 }))}
@@ -771,8 +771,11 @@ function AiMetricsPanel() {
   })
 
   const d = q.data
-  const translationsCount = (d?.byFeature.live_translate ?? 0) + (d?.byFeature.text_translate ?? 0)
-  const groundingCount = (d?.byFeature.search_grounding ?? 0) + (d?.byFeature.maps_grounding ?? 0)
+  const byFeature = d?.byFeature ?? {}
+  const byLanguage = d?.byLanguage ?? {}
+  const recent = Array.isArray(d?.recent) ? d.recent : []
+  const translationsCount = (byFeature.live_translate ?? 0) + (byFeature.text_translate ?? 0)
+  const groundingCount = (byFeature.search_grounding ?? 0) + (byFeature.maps_grounding ?? 0)
 
   return (
     <section className="card stack">
@@ -837,31 +840,31 @@ function AiMetricsPanel() {
       ) : d ? (
         <>
           <div className="kpis">
-            <Kpi label="Total AI events" value={d.total} icon={<Activity size={14} />} />
-            <Kpi label="Voice assistant" value={d.byFeature.voice_assistant ?? 0} icon={<Mic size={14} />} />
+            <Kpi label="Total AI events" value={d.total ?? 0} icon={<Activity size={14} />} />
+            <Kpi label="Voice assistant" value={byFeature.voice_assistant ?? 0} icon={<Mic size={14} />} />
             <Kpi label="Translations (Live + Text)" value={translationsCount} icon={<Languages size={14} />} />
-            <Kpi label="Audio transcriptions" value={d.byFeature.audio_transcribe ?? 0} />
+            <Kpi label="Audio transcriptions" value={byFeature.audio_transcribe ?? 0} />
             <Kpi label="Search & Maps grounding" value={groundingCount} icon={<Sparkles size={14} />} />
-            <Kpi label="Avg response latency" value={`${d.avgLatencyMs} ms`} />
+            <Kpi label="Avg response latency" value={`${d.avgLatencyMs ?? 0} ms`} />
           </div>
 
           <div className="grid g2">
             <div className="chart">
               <h3>Usage by feature</h3>
               <HBars
-                data={Object.entries(d.byFeature).map(([k, v]) => ({
+                data={Object.entries(byFeature).map(([k, v]) => ({
                   label: k.replaceAll('_', ' '),
-                  value: v,
+                  value: Number(v) || 0,
                 }))}
               />
             </div>
             <div className="chart">
               <h3>Usage by language</h3>
-              {Object.keys(d.byLanguage).length ? (
+              {Object.keys(byLanguage).length ? (
                 <HBars
-                  data={Object.entries(d.byLanguage).map(([k, v]) => ({
+                  data={Object.entries(byLanguage).map(([k, v]) => ({
                     label: k.toUpperCase(),
-                    value: v,
+                    value: Number(v) || 0,
                   }))}
                 />
               ) : (
@@ -870,7 +873,7 @@ function AiMetricsPanel() {
             </div>
           </div>
 
-          {d.recent.length > 0 ? (
+          {recent.length > 0 ? (
             <div className="table-wrap">
               <table className="tbl">
                 <thead>
@@ -884,15 +887,15 @@ function AiMetricsPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {d.recent.slice(0, 12).map((e) => (
+                  {recent.slice(0, 12).map((e) => (
                     <tr key={e.id}>
                       <td className="small">{fmtDateTime(e.createdAt)}</td>
-                      <td><b>{e.feature.replaceAll('_', ' ')}</b></td>
-                      <td>{e.userRole}</td>
-                      <td>{e.language.toUpperCase()}</td>
+                      <td><b>{(e.feature ?? 'unknown').replaceAll('_', ' ')}</b></td>
+                      <td>{e.userRole ?? '–'}</td>
+                      <td>{(e.language ?? 'en').toUpperCase()}</td>
                       <td>
                         <Badge tone={e.status === 'success' ? 'ok' : e.status === 'fallback' ? 'warn' : 'bad'}>
-                          {e.status}
+                          {e.status ?? 'unknown'}
                         </Badge>
                       </td>
                       <td className="small">{e.latencyMs !== undefined ? `${e.latencyMs} ms` : '–'}</td>
@@ -924,9 +927,9 @@ function Analytics({ full }: { full?: boolean }) {
   }, [preset, from, to])
   const q = useQuery({ queryKey: ['admin-analytics', range.f.toISOString(), range.t.toISOString()], queryFn: async () => ((await rpc('admin_analytics', { p_from: iso(range.f), p_to: iso(range.t) })) ?? null) as any })
   const a = q.data
-  const lbl = (d: string) => d.slice(5)
-  const monthly = useMemo(() => { const m: Record<string, number> = {}; (a?.revenue ?? []).forEach((r: any) => { const k = r.day.slice(0, 7); m[k] = (m[k] ?? 0) + Number(r.amount) }); return Object.entries(m).map(([label, value]) => ({ label, value })) }, [a])
-  const ok = a?.payments_by_status?.find((s: any) => s.status === 'successful')?.count ?? 0, bad = (a?.payments_by_status ?? []).filter((s: any) => ['failed', 'abandoned'].includes(s.status)).reduce((n: number, s: any) => n + s.count, 0)
+  const lbl = (d: string) => String(d ?? '').slice(5)
+  const monthly = useMemo(() => { const m: Record<string, number> = {}; (a?.revenue ?? []).forEach((r: any) => { const k = String(r?.day ?? '').slice(0, 7); if (k) m[k] = (m[k] ?? 0) + Number(r.amount || 0) }); return Object.entries(m).map(([label, value]) => ({ label, value })) }, [a])
+  const ok = (a?.payments_by_status ?? []).find((s: any) => s.status === 'successful')?.count ?? 0, bad = (a?.payments_by_status ?? []).filter((s: any) => ['failed', 'abandoned'].includes(s.status)).reduce((n: number, s: any) => n + (s.count ?? 0), 0)
   return (
     <div className="stack">
       <div className="toolbar">
@@ -948,13 +951,13 @@ function Analytics({ full }: { full?: boolean }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.24 }}
             >
-              <div className="chart"><h3>User registrations</h3><LineChart data={a.registrations.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#39A977', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
-              <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={a.revenue.map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#D68868', name: 'Revenue' }]} /></div>
+              <div className="chart"><h3>User registrations</h3><LineChart data={(a.registrations ?? []).map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'tenants', color: '#39A977', name: 'Tenants' }, { key: 'landlords', color: '#D4A84F', name: 'Landlords' }]} /></div>
+              <div className="chart"><h3>Daily revenue (GH₵)</h3><LineChart data={(a.revenue ?? []).map((r: any) => ({ label: lbl(r.day), amount: Number(r.amount) / 100 }))} series={[{ key: 'amount', color: '#D68868', name: 'Revenue' }]} /></div>
               {full && <div className="chart"><h3>Monthly revenue (GH₵)</h3><BarChart data={monthly.map((m) => ({ label: m.label, value: m.value / 100 }))} color="#D68868" /></div>}
-              <div className="chart"><h3>Property listing trend</h3><LineChart data={a.listings.map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#E2B85F', name: 'New properties' }]} /></div>
-              <div className="chart"><h3>Payments by category</h3><HBars data={a.payments_by_type.map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Access pass' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
+              <div className="chart"><h3>Property listing trend</h3><LineChart data={(a.listings ?? []).map((r: any) => ({ label: lbl(r.day), ...r }))} series={[{ key: 'count', color: '#E2B85F', name: 'New properties' }]} /></div>
+              <div className="chart"><h3>Payments by category</h3><HBars data={(a.payments_by_type ?? []).map((p: any) => ({ label: p.type === 'tenant_subscription' ? 'Access pass' : 'Listing fees', value: Number(p.amount) / 100 }))} format={(n) => 'GH₵' + n.toLocaleString()} /></div>
               <div className="chart"><h3>Successful vs failed payments</h3><BarChart data={[{ label: 'Successful', value: ok }, { label: 'Failed / abandoned', value: bad }]} color="#39A977" /></div>
-              <div className="chart"><h3>Properties by region</h3><HBars data={a.properties_by_region.map((r: any) => ({ label: r.region, value: r.count }))} /></div>
+              <div className="chart"><h3>Properties by region</h3><HBars data={(a.properties_by_region ?? []).map((r: any) => ({ label: r.region, value: r.count }))} /></div>
             </motion.div>
           )
         )}
@@ -1076,7 +1079,7 @@ function ReportsPage() {
     <div className="toolbar"><select className="input" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter"><option value="open">Open</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="">All</option></select></div>
     {q.isLoading ? <TableSkeleton rows={4} cols={3} /> : !q.data?.length ? <Empty title="No reports" /> : <div className="stack">{q.data.map((r: any) => (
       <div className="card flat" key={r.id}><div className="row between"><div><b>{r.properties?.title ?? 'Removed property'}</b> <Badge tone={statusTone(r.status)}>{r.status}</Badge></div>{r.properties && <Link className="btn btn-ghost btn-sm" to={`/properties/${r.properties.id}`}>Open listing</Link>}</div>
-        <p style={{ margin: '.5rem 0' }}><b>{r.reason.replaceAll('_', ' ')}</b>{r.description && `: ${r.description}`}</p><p className="small muted">Reported by {r.profiles?.email} on {fmtDateTime(r.created_at)}</p>
+        <p style={{ margin: '.5rem 0' }}><b>{(r.reason ?? 'report').replaceAll('_', ' ')}</b>{r.description && `: ${r.description}`}</p><p className="small muted">Reported by {r.profiles?.email} on {fmtDateTime(r.created_at)}</p>
         {['open', 'reviewing'].includes(r.status) && <div className="row"><input className="input" style={{ flex: 1, minWidth: 180 }} placeholder="Admin note (optional)" aria-label="Admin note" value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /><button className="btn btn-ghost btn-sm" onClick={() => m.mutate({ id: r.id, status: 'reviewing' })}>Reviewing</button><button className="btn btn-primary btn-sm" onClick={() => m.mutate({ id: r.id, status: 'resolved' })}>Resolve</button><button className="btn btn-ghost btn-sm" onClick={() => m.mutate({ id: r.id, status: 'dismissed' })}>Dismiss</button></div>}</div>))}</div>}
   </>)
 }

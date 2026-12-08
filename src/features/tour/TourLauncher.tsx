@@ -10,7 +10,7 @@ export function TourLauncher({
   onLaunched,
   dataTour,
 }: {
-  variant?: 'icon' | 'button' | 'menuitem' | 'link' | 'mobile'
+  variant?: 'icon' | 'button' | 'menuitem' | 'link' | 'mobile' | 'fs-link'
   tourId?: TourId
   label?: string
   onLaunched?: () => void
@@ -42,12 +42,29 @@ export function TourLauncher({
     return (
       <button
         type="button"
-        className="nav-mobile-fs-chip"
+        className="nav-mobile-link"
+        onClick={handleClick}
+        data-tour={dataTour}
+        style={{ width: '100%', background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}
+      >
+        <span className="row" style={{ gap: '.6rem' }}>
+          <PlayCircle size={17} />
+          <span>{label}</span>
+        </span>
+        <span className="small muted">Replay</span>
+      </button>
+    )
+  }
+
+  if (variant === 'fs-link') {
+    return (
+      <button
+        type="button"
+        className="nav-fs-meta-link"
         onClick={handleClick}
         data-tour={dataTour}
       >
-        <PlayCircle size={14} />
-        <span>{label}</span>
+        {label}
       </button>
     )
   }

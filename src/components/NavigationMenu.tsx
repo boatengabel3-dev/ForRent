@@ -4,37 +4,32 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   Bell,
   Bookmark,
-  Building2,
-  ChevronRight,
-  Compass,
-  CreditCard,
-  HelpCircle,
   Home as HomeIcon,
   Lightbulb,
   LogOut,
-  MapPin,
   Menu,
-  MessageSquare,
-  Mic,
-  PlayCircle,
-  PlusSquare,
   Settings,
-  ShieldCheck,
   User,
-  Wallet,
   X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
 import { useNotifications } from '../lib/hooks'
 import { isAdminConsoleAccessible } from '../lib/adminAccess'
-import { useTour } from '../features/tour/useTour'
 import { Logo } from './Common'
 import { PWAInstallButton } from './PWAInstallButton'
 import { ThemeToggle } from './ThemeToggle'
 import { AccessibilityBar } from './AccessibilityBar'
+import { TourLauncher } from '../features/tour/TourLauncher'
 import { TOUR_ANCHORS } from '../features/tour/anchors'
 import type { Role } from '../lib/types'
+
+interface FullscreenNavItem {
+  to: string
+  label: string
+  end?: boolean
+  badge?: number
+}
 
 interface DropdownSubItem {
   to: string
@@ -118,11 +113,11 @@ function getDesktopPrimaryTabs(role?: Role | null, unread = 0): DesktopTabConfig
 export function NavigationMenu() {
   const { profile, signOut } = useAuth()
   const { selectedRegion } = useRegion()
-  const { startTour } = useTour()
   const notifs = useNotifications()
   const unread = (notifs.data ?? []).filter((n: any) => !n.is_read).length
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [focusedMobileIdx, setFocusedMobileIdx] = useState<number | null>(null)
   const [openNavMenu, setOpenNavMenu] = useState<string | null>(null)
   const [aiChatOpen, setAiChatOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -133,8 +128,13 @@ export function NavigationMenu() {
 
   useEffect(() => {
     setDrawerOpen(false)
+    setFocusedMobileIdx(null)
     setOpenNavMenu(null)
   }, [loc.pathname, loc.search])
+
+  useEffect(() => {
+    if (!drawerOpen) setFocusedMobileIdx(null)
+  }, [drawerOpen])
 
   useEffect(() => {
     let prev = window.scrollY > 24
@@ -217,11 +217,29 @@ export function NavigationMenu() {
   const isTabActive = (to: string, end?: boolean) =>
     end ? loc.pathname === to : loc.pathname === to || loc.pathname.startsWith(`${to}/`)
 
-  const initials = (profile?.full_name || profile?.email || 'U')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('')
+  const mobileNavItems: FullscreenNavItem[] = profile
+    ? [
+        { to: '/home', label: 'Home', end: true },
+        { to: '/explore', label: 'Explore' },
+        ...(profile.role === 'landlord'
+          ? [
+              { to: '/landlord/properties', label: 'My Properties', end: true },
+              { to: '/landlord/properties/new', label: 'Add Property' },
+            ]
+          : [{ to: '/saved', label: 'Saved' }]),
+        { to: '/ai-chat', label: 'AI Chat' },
+        { to: '/notifications', label: 'Alerts', badge: unread },
+        { to: '/payments', label: 'Payments' },
+        { to: '/settings', label: 'Profile' },
+        ...(profile.role === 'admin' && isAdminConsoleAccessible()
+          ? [{ to: '/admin', label: 'Admin Console' }]
+          : []),
+      ]
+    : [
+        { to: '/', label: 'Welcome', end: true },
+        { to: '/guide', label: 'Booking Guide' },
+        { to: '/about', label: 'About ForRent' },
+      ]
 
   const savedDest = profile?.role === 'landlord' ? '/landlord/properties' : '/saved'
   const savedLabel = profile?.role === 'landlord' ? 'Listings' : 'Saved'
@@ -386,305 +404,198 @@ export function NavigationMenu() {
         </div>
       </header>
 
-      {/* Mobile Slide-Over Navigation Drawer */}
+      {/* Full-Screen Frosted Mobile Overlay Navigation */}
       <AnimatePresence>
         {drawerOpen && (
-          <>
-            <motion.div
-              className="nav-drawer-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={() => setDrawerOpen(false)}
-            />
-            <motion.aside
-              id="mobile-unified-menu"
-              className="nav-drawer-panel"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Mobile navigation"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+          <motion.div
+            id="mobile-unified-menu"
+            className="nav-fs-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDrawerOpen(false)
+            }}
+          >
+            <div className="nav-fs-top">
+              <button
+                type="button"
+                className="nav-fs-close"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close navigation menu"
+                autoFocus
+              >
+                <X size={24} strokeWidth={1.75} />
+              </button>
+              <span className="nav-fs-wordmark">ForRent</span>
+            </div>
+
+            <nav
+              className="nav-fs-nav"
+              aria-label="Primary destinations"
+              onPointerLeave={() => setFocusedMobileIdx(null)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  setFocusedMobileIdx(null)
+                }
+              }}
             >
-              <div className="nav-drawer-head">
-                {profile ? (
-                  <Link
-                    to="/settings"
-                    className="nav-drawer-user"
-                    onClick={() => setDrawerOpen(false)}
+              {mobileNavItems.map((item, idx) => {
+                const active = isTabActive(item.to, item.end)
+                const isFocused = focusedMobileIdx === idx
+                const isDimmed = focusedMobileIdx !== null && focusedMobileIdx !== idx
+                return (
+                  <motion.div
+                    key={item.to}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                    transition={{
+                      duration: 0.26,
+                      delay: 0.04 + idx * 0.032,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
                   >
-                    <span className="nav-drawer-avatar" aria-hidden="true">
-                      {profile.avatar_url ? (
-                        <img src={profile.avatar_url} alt="" />
-                      ) : (
-                        initials
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      className={`nav-fs-link${active ? ' is-active' : ''}${isFocused ? ' is-focused' : ''}${isDimmed ? ' is-dimmed' : ''}`}
+                      onPointerEnter={() => setFocusedMobileIdx(idx)}
+                      onTouchStart={() => setFocusedMobileIdx(idx)}
+                      onFocus={() => setFocusedMobileIdx(idx)}
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                      {typeof item.badge === 'number' && item.badge > 0 && (
+                        <span className="nav-fs-count">{item.badge > 99 ? '99+' : item.badge}</span>
                       )}
-                    </span>
-                    <span className="nav-drawer-user-meta">
-                      <strong>{profile.full_name}</strong>
-                      <span>{profile.email}</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <Logo to="/" />
-                )}
+                    </NavLink>
+                  </motion.div>
+                )
+              })}
+            </nav>
 
-                <button
-                  type="button"
-                  className="nav-drawer-close"
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Close navigation menu"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="nav-drawer-scroll">
+            <motion.footer
+              className="nav-fs-footer"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className="nav-fs-meta">
                 {profile ? (
                   <>
-                    <div className="nav-drawer-group">
-                      <div className="nav-drawer-label">Menu</div>
-                      <NavLink
-                        to="/home"
-                        end
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <HomeIcon size={18} />
-                        <span>Home</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      <NavLink
-                        to="/explore"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Compass size={18} />
-                        <span>Explore Homes</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      {profile.role === 'landlord' ? (
-                        <>
-                          <NavLink
-                            to="/landlord/properties"
-                            className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                            onClick={() => setDrawerOpen(false)}
-                          >
-                            <Building2 size={18} />
-                            <span>My Properties</span>
-                            <ChevronRight size={16} className="nav-drawer-chev" />
-                          </NavLink>
-                          <NavLink
-                            to="/landlord/properties/new"
-                            className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                            onClick={() => setDrawerOpen(false)}
-                          >
-                            <PlusSquare size={18} />
-                            <span>Add Property</span>
-                            <ChevronRight size={16} className="nav-drawer-chev" />
-                          </NavLink>
-                        </>
-                      ) : (
-                        <NavLink
-                          to="/saved"
-                          className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                          onClick={() => setDrawerOpen(false)}
-                        >
-                          <Bookmark size={18} />
-                          <span>Saved Properties</span>
-                          <ChevronRight size={16} className="nav-drawer-chev" />
-                        </NavLink>
-                      )}
-                      <NavLink
-                        to="/ai-chat"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Mic size={18} />
-                        <span>ForRent AI Chat</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      <NavLink
-                        to="/notifications"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Bell size={18} />
-                        <span>Alerts</span>
-                        {unread > 0 ? (
-                          <span className="nav-drawer-badge">{unread > 99 ? '99+' : unread}</span>
-                        ) : (
-                          <ChevronRight size={16} className="nav-drawer-chev" />
-                        )}
-                      </NavLink>
-                      <NavLink
-                        to="/payments"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Wallet size={18} />
-                        <span>Payments</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                    </div>
-
-                    <div className="nav-drawer-group">
-                      <div className="nav-drawer-label">Account &amp; Support</div>
-                      <NavLink
-                        to="/regions"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <MapPin size={18} />
-                        <span>Region</span>
-                        <span className="nav-drawer-meta">{selectedRegion || 'All Ghana'}</span>
-                      </NavLink>
-                      <NavLink
-                        to="/settings"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Settings size={18} />
-                        <span>Profile &amp; Settings</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      <NavLink
-                        to="/guide"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <HelpCircle size={18} />
-                        <span>User &amp; Booking Guide</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      <button
-                        type="button"
-                        className="nav-drawer-row"
-                        onClick={() => {
-                          setDrawerOpen(false)
-                          startTour()
-                        }}
-                      >
-                        <PlayCircle size={18} />
-                        <span>Platform Tour</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </button>
-                      <NavLink
-                        to="/contact"
-                        className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <MessageSquare size={18} />
-                        <span>Contact Support</span>
-                        <ChevronRight size={16} className="nav-drawer-chev" />
-                      </NavLink>
-                      {profile.role === 'admin' && isAdminConsoleAccessible() && (
-                        <NavLink
-                          to="/admin"
-                          className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                          onClick={() => setDrawerOpen(false)}
-                        >
-                          <ShieldCheck size={18} />
-                          <span>Admin Console</span>
-                          <ChevronRight size={16} className="nav-drawer-chev" />
-                        </NavLink>
-                      )}
-                    </div>
+                    <Link
+                      to="/regions"
+                      className="nav-fs-meta-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      {selectedRegion || 'All 16 Regions'}
+                    </Link>
+                    <Link
+                      to="/guide"
+                      className="nav-fs-meta-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      Booking Guide
+                    </Link>
+                    <Link
+                      to="/contact"
+                      className="nav-fs-meta-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      Contact
+                    </Link>
+                    <TourLauncher
+                      variant="fs-link"
+                      label="Guided Tour"
+                      onLaunched={() => setDrawerOpen(false)}
+                    />
                   </>
                 ) : (
-                  <div className="nav-drawer-group">
-                    <div className="nav-drawer-label">Explore ForRent</div>
-                    <NavLink
-                      to="/"
-                      end
-                      className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      <HomeIcon size={18} />
-                      <span>Welcome</span>
-                      <ChevronRight size={16} className="nav-drawer-chev" />
-                    </NavLink>
-                    <NavLink
-                      to="/guide"
-                      className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      <HelpCircle size={18} />
-                      <span>Booking Guide</span>
-                      <ChevronRight size={16} className="nav-drawer-chev" />
-                    </NavLink>
-                    <NavLink
+                  <>
+                    <Link
                       to="/about"
-                      className={({ isActive }) => `nav-drawer-row${isActive ? ' active' : ''}`}
+                      className="nav-fs-meta-link"
                       onClick={() => setDrawerOpen(false)}
                     >
-                      <Building2 size={18} />
-                      <span>About ForRent</span>
-                      <ChevronRight size={16} className="nav-drawer-chev" />
-                    </NavLink>
-                  </div>
+                      About
+                    </Link>
+                    <Link
+                      to="/privacy"
+                      className="nav-fs-meta-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      Privacy
+                    </Link>
+                    <Link
+                      to="/terms"
+                      className="nav-fs-meta-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      Terms
+                    </Link>
+                  </>
                 )}
-
-                <div className="nav-drawer-group">
-                  <div className="nav-drawer-label">Preferences</div>
-                  <div className="nav-drawer-prefs">
-                    <AccessibilityBar />
-                    <ThemeToggle />
-                  </div>
-                  <PWAInstallButton variant="mobile" />
-                </div>
               </div>
 
-              <div className="nav-drawer-foot">
-                {profile ? (
-                  <div className="nav-drawer-foot-btns">
-                    {profile.role !== 'admin' && (
+              <div className="nav-fs-utility-row">
+                <div className="nav-fs-account-actions">
+                  {profile ? (
+                    <>
+                      {profile.role !== 'admin' && (
+                        <Link
+                          to="/pay"
+                          className="nav-fs-accent-link"
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          Access Pass
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        className="nav-fs-signout"
+                        onClick={() => {
+                          setDrawerOpen(false)
+                          signOut()
+                        }}
+                      >
+                        <LogOut size={15} aria-hidden="true" />
+                        <span>Log out</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
                       <Link
-                        className="btn btn-gold"
-                        to="/pay"
+                        to="/login"
+                        className="nav-fs-meta-link"
                         onClick={() => setDrawerOpen(false)}
                       >
-                        <CreditCard size={16} />
-                        <span>Access Pass</span>
+                        Sign in
                       </Link>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      style={profile.role === 'admin' ? { gridColumn: '1 / -1' } : undefined}
-                      onClick={() => {
-                        setDrawerOpen(false)
-                        signOut()
-                      }}
-                    >
-                      <LogOut size={16} />
-                      <span>Log out</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="nav-drawer-foot-btns">
-                    <Link
-                      className="btn btn-ghost"
-                      to="/login"
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      Sign in
-                    </Link>
-                    <Link
-                      className="btn btn-gold"
-                      to="/signup"
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      Get Started
-                    </Link>
-                  </div>
-                )}
+                      <Link
+                        to="/signup"
+                        className="nav-fs-accent-link"
+                        onClick={() => setDrawerOpen(false)}
+                      >
+                        Get started
+                      </Link>
+                    </>
+                  )}
+                </div>
+
+                <div className="nav-fs-controls">
+                  <AccessibilityBar compact />
+                  <ThemeToggle compact />
+                  <PWAInstallButton variant="topbar" />
+                </div>
               </div>
-            </motion.aside>
-          </>
+            </motion.footer>
+          </motion.div>
         )}
       </AnimatePresence>
 

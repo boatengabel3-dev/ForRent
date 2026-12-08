@@ -81,9 +81,26 @@ export async function apiJson<T = any>(url: string, options?: { method?: string;
     headers,
     body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
   })
-  const data = await res.json().catch(() => ({}))
+  const ct = (res.headers.get('content-type') || '').toLowerCase()
+  let data: any = null
+  if (ct.includes('application/json')) {
+    data = await res.json().catch(() => null)
+  } else {
+    const text = await res.text().catch(() => '')
+    try {
+      data = text ? JSON.parse(text) : null
+    } catch {
+      if (!res.ok) {
+        throw new Error(`Request failed (${res.status})`)
+      }
+      throw new Error('Server API is unavailable on this host.')
+    }
+  }
   if (!res.ok) {
     throw new Error(data?.error || `Request failed (${res.status})`)
+  }
+  if (!data || typeof data !== 'object') {
+    throw new Error('Server API returned an invalid response.')
   }
   return data as T
 }

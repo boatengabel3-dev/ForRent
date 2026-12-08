@@ -36,7 +36,7 @@ import {
 } from '../lib/adminAccess'
 import { Logo, PageSkeleton } from './Common'
 import { NavigationMenu } from './NavigationMenu'
-import { GyeNyameBackground, GyeNyameSymbol } from './PaymentBrandMarks'
+import { AfricanSymbolsBackground, GyeNyameSymbol } from './PaymentBrandMarks'
 import { Stage3D } from './Motion3D'
 import { PWAInstallButton } from './PWAInstallButton'
 import { ThemeToggle } from './ThemeToggle'
@@ -117,7 +117,7 @@ export function PublicLayout() {
   const loc = useLocation()
   return (
     <>
-      <GyeNyameBackground subtle />
+      <AfricanSymbolsBackground />
       <NavigationMenu />
       <main id="main-content" tabIndex={-1} className="with-nav">
         <Stage3D stageKey={loc.pathname}>
@@ -488,7 +488,7 @@ export function AdminLayout() {
 
   return (
     <div className="dash">
-      <GyeNyameBackground subtle />
+      <AfricanSymbolsBackground />
       {open && <div className="side-scrim" onClick={() => setOpen(false)} />}
       <aside className={`side${open ? ' open' : ''}`}>
         <Logo to="/home" />

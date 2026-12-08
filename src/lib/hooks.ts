@@ -210,6 +210,7 @@ export function useSavedIds() {
 }
 
 let notifChannelSeq = 0
+const alertedNotifIds = new Set<string>()
 const notifChannelRegistry = new Map<
   string,
   {
@@ -255,13 +256,30 @@ export function useNotifications() {
           (payload) => {
             qc.invalidateQueries({ queryKey: ['notifications'] })
             const row = payload.new as { id?: string; title?: string; message?: string; type?: string } | undefined
-            if (row?.title && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-              dispatchServiceWorkerNotification({
-                id: row.id,
-                title: row.title,
-                message: row.message || '',
-                type: row.type,
-              })
+            const dedupeKey = row?.id || `${row?.title || ''}:${row?.message || ''}`
+            if (row?.title && dedupeKey && !alertedNotifIds.has(dedupeKey)) {
+              alertedNotifIds.add(dedupeKey)
+              const optedOut =
+                typeof window !== 'undefined' &&
+                window.localStorage.getItem(`forrent_alerts_opted_out:${userId}`) === '1'
+              if (!optedOut) {
+                window.dispatchEvent(
+                  new CustomEvent('forrent:realtime-notification', {
+                    detail: {
+                      id: row.id,
+                      title: row.title,
+                      message: row.message || '',
+                      type: row.type,
+                    },
+                  }),
+                )
+                void dispatchServiceWorkerNotification({
+                  id: row.id,
+                  title: row.title,
+                  message: row.message || '',
+                  type: row.type,
+                })
+              }
             }
           }
         )

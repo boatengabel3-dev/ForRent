@@ -69,14 +69,41 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
     }
     const onError = (ev: ErrorEvent) => {
       const msg = String(ev.message || '')
-      if (/QuotaExceededError|OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|Maps.*quota/i.test(msg)) {
+      if (/OverQuotaMapError|QuotaExceededError|OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|Maps.*quota/i.test(msg)) {
         setMapsQuotaIssue('Google Maps demo daily quota limit reached.')
       }
     }
+    const onQuotaEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ message?: string }>).detail
+      setMapsQuotaIssue(detail?.message || 'Google Maps demo daily quota limit reached.')
+    }
+    const origConsoleError = console.error
+    let handlingQuotaLog = false
+    console.error = (...args: any[]) => {
+      if (!handlingQuotaLog) {
+        handlingQuotaLog = true
+        try {
+          const text = args.map((a) => (typeof a === 'string' ? a : String(a?.message || a || ''))).join(' ')
+          if (/OverQuotaMapError|QuotaExceededError|OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED/i.test(text)) {
+            window.dispatchEvent(
+              new CustomEvent('gmp-quota-exceeded', {
+                detail: { message: 'Google Maps demo quota limit reached.' },
+              }),
+            )
+          }
+        } finally {
+          handlingQuotaLog = false
+        }
+      }
+      origConsoleError.apply(console, args)
+    }
     window.addEventListener('error', onError)
+    window.addEventListener('gmp-quota-exceeded', onQuotaEvent)
     return () => {
       ;(window as any).gm_authFailure = prevAuthFailure
+      console.error = origConsoleError
       window.removeEventListener('error', onError)
+      window.removeEventListener('gmp-quota-exceeded', onQuotaEvent)
     }
   }, [])
 

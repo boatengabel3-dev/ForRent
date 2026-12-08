@@ -15,6 +15,9 @@ import { MapsQuotaBanner } from './components/MapsQuotaBanner'
 import { WaterGlassTouchEffect } from './components/WaterGlassTouchEffect'
 import { useAuth } from './context/AuthContext'
 import { initialAuthParams } from './lib/supabase'
+import { useNotifications } from './lib/hooks'
+import { isAlertsOptedOut, usePushNotifications } from './lib/usePushNotifications'
+import { useToast } from './lib/toast'
 import { TourProvider } from './features/tour/TourProvider'
 import { TourOverlay } from './features/tour/TourOverlay'
 
@@ -118,6 +121,74 @@ function PushNavigationBridge() {
   return null
 }
 
+function AutoAlertsActivator() {
+  const { profile } = useAuth()
+  const toast = useToast()
+  const { supported, permission, enable } = usePushNotifications()
+  useNotifications()
+
+  useEffect(() => {
+    const userId = profile?.id
+    if (!userId || isAlertsOptedOut(userId)) return
+
+    const onRealtimeAlert = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ title?: string; message?: string }>).detail
+      if (!detail?.title) return
+      const summary = detail.message ? `${detail.title}: ${detail.message}` : detail.title
+      toast(summary, 'ok')
+    }
+    window.addEventListener('forrent:realtime-notification', onRealtimeAlert)
+
+    if (supported && permission === 'default') {
+      const promptKey = `forrent_auto_alert_prompted:${userId}`
+      let alreadyPrompted = false
+      try {
+        alreadyPrompted = window.sessionStorage.getItem(promptKey) === '1'
+      } catch {
+        alreadyPrompted = false
+      }
+
+      if (!alreadyPrompted) {
+        const triggerOnce = () => {
+          try {
+            window.sessionStorage.setItem(promptKey, '1')
+          } catch {
+            // ignore storage errors
+          }
+          window.removeEventListener('pointerdown', triggerOnce)
+          window.removeEventListener('keydown', triggerOnce)
+          void enable()
+        }
+        window.addEventListener('pointerdown', triggerOnce, { once: true })
+        window.addEventListener('keydown', triggerOnce, { once: true })
+        const timer = window.setTimeout(() => {
+          if (Notification.permission === 'default') {
+            try {
+              window.sessionStorage.setItem(promptKey, '1')
+            } catch {
+              // ignore storage errors
+            }
+            void enable().catch(() => {})
+          }
+        }, 1200)
+
+        return () => {
+          window.clearTimeout(timer)
+          window.removeEventListener('pointerdown', triggerOnce)
+          window.removeEventListener('keydown', triggerOnce)
+          window.removeEventListener('forrent:realtime-notification', onRealtimeAlert)
+        }
+      }
+    }
+
+    return () => {
+      window.removeEventListener('forrent:realtime-notification', onRealtimeAlert)
+    }
+  }, [profile?.id, supported, permission, enable, toast])
+
+  return null
+}
+
 class RouteErrorBoundary extends Component<
   { children: ReactNode },
   { hasError: boolean; message: string }
@@ -181,6 +252,7 @@ export default function App() {
       <MapsQuotaBanner />
       <OAuthReturnBridge />
       <PushNavigationBridge />
+      <AutoAlertsActivator />
       <TourProvider>
         <RouteErrorBoundary>
           <Suspense fallback={<PageSkeleton />}>

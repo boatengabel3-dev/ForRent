@@ -3,7 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Compass,
+  ExternalLink,
   List,
+  LocateFixed,
   Map as MapIcon,
   MapPin,
   Mic,
@@ -56,6 +59,17 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     lng: number
   } | null>(null)
   const [radiusKm, setRadiusKm] = useState<string>('')
+  const [geoBusy, setGeoBusy] = useState(false)
+  const [geoError, setGeoError] = useState('')
+  const [areaBriefOpen, setAreaBriefOpen] = useState(false)
+  const [areaBriefBusy, setAreaBriefBusy] = useState(false)
+  const [areaBriefError, setAreaBriefError] = useState('')
+  const [areaBrief, setAreaBrief] = useState<{
+    areaName: string
+    answer: string
+    mapSources: { title: string; uri: string; reviewSnippets?: string[] }[]
+    updatedAt?: string
+  } | null>(null)
   const [voiceInput, setVoiceInput] = useState('')
   const [voiceBusy, setVoiceBusy] = useState(false)
   const [voiceError, setVoiceError] = useState('')
@@ -127,6 +141,8 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const full = useQuery({
     queryKey: ['search', sp.toString(), effectiveRegion, page],
     enabled: isConfigured && entitled,
+    refetchInterval: 45_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       let q = supabase
         .from('properties')
@@ -157,6 +173,8 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
   const previews = useQuery({
     queryKey: ['previews', 50],
     enabled: isConfigured && !entitled && !loading,
+    refetchInterval: 45_000,
+    refetchOnWindowFocus: true,
     queryFn: async () =>
       ((await supabase.rpc('get_property_previews', { p_limit: 50 })).data ?? []) as any[],
   })
@@ -196,10 +214,13 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
 
   const baseRows = isConfigured && entitled ? full.data?.rows ?? [] : previewRows
 
-  const rows = useMemo(() => {
-    if (!landmarkCenter) return baseRows
+  const { rows, distancesById } = useMemo(() => {
+    if (!landmarkCenter) {
+      return { rows: baseRows as PropertyCardData[], distancesById: {} as Record<string, number> }
+    }
     const maxKm = radiusKm ? Number(radiusKm) : 0
-    return baseRows
+    const distMap: Record<string, number> = {}
+    const sorted = baseRows
       .map((p: any) => {
         const hasExact =
           p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
@@ -209,11 +230,13 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         const dist = coords
           ? haversineKm(coords.lat, coords.lng, landmarkCenter.lat, landmarkCenter.lng)
           : 999
+        distMap[p.id] = dist
         return { p, dist }
       })
       .filter((x) => !maxKm || x.dist <= maxKm)
       .sort((a, b) => a.dist - b.dist)
       .map((x) => x.p)
+    return { rows: sorted as PropertyCardData[], distancesById: distMap }
   }, [baseRows, landmarkCenter, radiusKm])
 
   const busy = isConfigured && (loading || (entitled ? full.isLoading : previews.isLoading))
@@ -362,6 +385,71 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
     ? regionCounts[effectiveRegion] ?? totalMatches
     : totalMatches
 
+  const handleUseMyLocation = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGeoError('Location services are not supported in this browser.')
+      return
+    }
+    setGeoBusy(true)
+    setGeoError('')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoBusy(false)
+        setLandmarkCenter({
+          name: 'My Current Location',
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        })
+      },
+      (err) => {
+        setGeoBusy(false)
+        setGeoError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location permission was denied. Enable browser location or choose a landmark.'
+            : 'Could not detect your current GPS position right now.'
+        )
+      },
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+    )
+  }
+
+  const loadLiveAreaBrief = async (forceRefresh = false) => {
+    if (areaBriefOpen && !forceRefresh) {
+      setAreaBriefOpen(false)
+      return
+    }
+    setAreaBriefOpen(true)
+    setAreaBriefBusy(true)
+    setAreaBriefError('')
+    const focusName =
+      (landmarkCenter && landmarkCenter.name !== 'My Current Location' ? landmarkCenter.name : '') ||
+      [g('area'), g('city'), effectiveRegion].filter(Boolean).join(', ') ||
+      'Accra, Ghana'
+    const coords =
+      landmarkCenter ?? (g('city') ? cityCoordsFor(g('city')) : null) ?? { lat: 5.6037, lng: -0.187 }
+    try {
+      const res = await apiJson('/api/ai/maps-assistant', {
+        body: {
+          prompt: `Provide a live neighbourhood, transport, road corridor, market, clinic and safety briefing around ${focusName} for renters in Ghana.`,
+          areaLabel: focusName,
+          mode: 'pulse',
+          latitude: coords.lat,
+          longitude: coords.lng,
+        },
+      })
+      setAreaBrief({
+        areaName: focusName,
+        answer: res.answer,
+        mapSources: res.mapSources || [],
+        updatedAt: res.updatedAt,
+      })
+    } catch (e: any) {
+      setAreaBriefError(e?.message || 'Could not fetch live Google Maps area brief.')
+    } finally {
+      setAreaBriefBusy(false)
+    }
+  }
+
   const handleBookClick = (prop: PropertyCardData) => {
     if (!entitled) {
       nav(`/pay?property=${encodeURIComponent(prop.id)}&intent=book`, {
@@ -489,7 +577,12 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
         <div className="row" style={{ gap: '.55rem' }}>
           <MapPin size={16} color="var(--gold-2)" aria-hidden="true" />
           <span className="small">
-            {effectiveRegion ? (
+            {landmarkCenter ? (
+              <>
+                Distance from <strong>{landmarkCenter.name}</strong>
+                {radiusKm ? ` · within ${radiusKm} km` : ' · sorted nearest first'}
+              </>
+            ) : effectiveRegion ? (
               <>
                 Location: <strong>{effectiveRegion}</strong> · {effectiveRegionCount}{' '}
                 {effectiveRegionCount === 1 ? 'home' : 'homes'} listed
@@ -499,7 +592,24 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
             )}
           </span>
         </div>
-        <div className="row" style={{ gap: '.45rem' }}>
+        <div className="row" style={{ gap: '.45rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${landmarkCenter?.name === 'My Current Location' ? 'btn-gold' : 'btn-primary'}`}
+            disabled={geoBusy}
+            onClick={handleUseMyLocation}
+          >
+            <LocateFixed size={14} />
+            <span>{geoBusy ? 'Locating…' : 'Near My Location'}</span>
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${areaBriefOpen ? 'btn-gold' : 'btn-ghost'}`}
+            onClick={() => void loadLiveAreaBrief(false)}
+          >
+            <Compass size={14} />
+            <span>Live Area Brief</span>
+          </button>
           <Link to="/regions" className="btn btn-ghost btn-sm">
             {effectiveRegion || selectedRegion ? 'Change region' : 'All 16 regions'}
           </Link>
@@ -520,6 +630,79 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
           )}
         </div>
       </div>
+
+      {geoError && (
+        <div className="alert bad" style={{ marginBottom: '.85rem' }}>
+          {geoError}
+        </div>
+      )}
+
+      {areaBriefOpen && (
+        <div className="card flat stack" style={{ marginBottom: '1rem', gap: '.65rem' }}>
+          <div className="row between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+            <strong style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+              <Compass size={16} color="var(--gold-2)" />
+              Real-Time Google Maps Area Brief
+              {areaBrief?.areaName ? ` · ${areaBrief.areaName}` : ''}
+            </strong>
+            <div className="row" style={{ gap: '.4rem' }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={areaBriefBusy}
+                onClick={() => void loadLiveAreaBrief(true)}
+              >
+                Refresh live
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setAreaBriefOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          {areaBriefBusy && <p className="small muted" style={{ margin: 0 }}>Checking Google Maps area intelligence…</p>}
+          {areaBriefError && <div className="alert bad">{areaBriefError}</div>}
+          {areaBrief && (
+            <>
+              <div className="small" style={{ whiteSpace: 'pre-line', lineHeight: 1.55 }}>
+                {areaBrief.answer}
+              </div>
+              {areaBrief.mapSources.length > 0 && (
+                <div className="gmp-sources-grid">
+                  {areaBrief.mapSources.map((src, idx) => (
+                    <a
+                      key={`${src.uri}-${idx}`}
+                      href={src.uri}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="gmp-source-card"
+                    >
+                      <strong>
+                        <MapPin size={13} /> {src.title}
+                      </strong>
+                      {src.reviewSnippets?.[0] && (
+                        <span className="small muted">{src.reviewSnippets[0]}</span>
+                      )}
+                      <span className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem' }}>
+                        Open on Google Maps <ExternalLink size={11} />
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+              <span className="hint">
+                Grounded via Google Maps
+                {areaBrief.updatedAt
+                  ? ` · Updated ${new Date(areaBrief.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : ''}
+              </span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Primary compact search bar */}
       <div
@@ -837,6 +1020,9 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
                 landmarkCenter={landmarkCenter}
                 onLandmarkChange={setLandmarkCenter}
                 onBookViewing={handleBookClick}
+                onUseMyLocation={handleUseMyLocation}
+                geoBusy={geoBusy}
+                geoError={geoError}
               />
             </Suspense>
           </div>
@@ -853,6 +1039,7 @@ export default function Explore({ embedded }: { embedded?: boolean }) {
                 <Stagger3DItem key={p.id}>
                   <PropertyCard
                     p={p}
+                    distanceKm={distancesById[p.id]}
                     onQuickView={handleBookClick}
                     dataTour={idx === 0 ? TOUR_ANCHORS.PROPERTY_CARD : undefined}
                   />

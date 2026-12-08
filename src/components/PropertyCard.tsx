@@ -16,10 +16,12 @@ export function PropertyCard({
   p,
   onQuickView,
   dataTour,
+  distanceKm,
 }: {
   p: PropertyCardData
   onQuickView?: (p: PropertyCardData) => void
   dataTour?: string
+  distanceKm?: number | null
 }) {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -66,6 +68,9 @@ export function PropertyCard({
             )}
             {p.availability_status !== 'available' && (
               <Badge tone="warn">{p.availability_status}</Badge>
+            )}
+            {typeof distanceKm === 'number' && Number.isFinite(distanceKm) && (
+              <Badge tone="gold">{distanceKm.toFixed(1)} km away</Badge>
             )}
           </div>
           <motion.button

@@ -769,7 +769,7 @@ Strict truthfulness rules:
 
 aiRouter.post('/ai/maps-assistant', async (req, res) => {
   const t0 = Date.now()
-  if (!checkRateLimit(req.ip || 'unknown', 35)) {
+  if (!checkRateLimit(req.ip || 'unknown', 40)) {
     return res.status(429).json({ error: 'Too many requests. Please wait a moment.' })
   }
   const caller = await getCallerFromRequest(req)
@@ -779,11 +779,13 @@ aiRouter.post('/ai/maps-assistant', async (req, res) => {
   }
 
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : ''
+  const areaLabel = typeof req.body?.areaLabel === 'string' ? req.body.areaLabel.trim().slice(0, 120) : ''
+  const mode = typeof req.body?.mode === 'string' ? req.body.mode.trim() : 'nearby'
   const lat = typeof req.body?.latitude === 'number' ? req.body.latitude : undefined
   const lng = typeof req.body?.longitude === 'number' ? req.body.longitude : undefined
 
-  if (!prompt || prompt.length > 800) {
-    return res.status(400).json({ error: 'Please ask a location question between 1 and 800 characters.' })
+  if (!prompt || prompt.length > 900) {
+    return res.status(400).json({ error: 'Please ask a location question between 1 and 900 characters.' })
   }
 
   try {
@@ -798,13 +800,28 @@ aiRouter.post('/ai/maps-assistant', async (req, res) => {
       }
     }
 
+    const areaHint = areaLabel ? ` Target area in Ghana: ${areaLabel}.` : ''
+    const modeHint =
+      mode === 'commute'
+        ? 'Focus on road arteries, trotro/bus stations, traffic corridors, and realistic commute convenience.'
+        : mode === 'pulse'
+          ? 'Give a crisp live neighborhood pulse for a renter: nearest major junctions, public transport stops, supermarkets/markets, clinics/hospitals, schools, and practical evening/street lighting or safety notes.'
+          : 'Focus on verified nearby places (trotro/bus stops, hospitals, schools, markets, supermarkets, banks) and helpful navigation landmarks.'
+
     const response = await ai.models.generateContent({
       model: AI_MODELS.textReasoning,
-      contents: `Help a Ghana renter understand the area, nearby essential amenities (trotro/bus stops, hospitals, schools, markets, banks), and travel convenience for: ${prompt}. Be factual, concise, and helpful.`,
+      contents: `You are ForRent Ghana's real-time location intelligence assistant.${areaHint} ${modeHint}
+User request: ${prompt}
+
+Rules:
+- Ground your answer in Google Maps data. Name actual local roads, junctions, transit stations, and essentials found near those coordinates.
+- Keep formatting scannable with short bullet points and practical details for Ghana renters.
+- Remind users to confirm exact viewing landmarks with the landlord before travelling.`,
       config,
     })
 
-    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || []
+    const groundingMetadata = response.candidates?.[0]?.groundingMetadata as any
+    const chunks = groundingMetadata?.groundingChunks || []
     const mapSources = chunks
       .filter((c: any) => c.maps && c.maps.uri)
       .map((c: any) => ({
@@ -820,11 +837,14 @@ aiRouter.post('/ai/maps-assistant', async (req, res) => {
       userRole: caller?.role || 'guest',
       language: 'en',
       latencyMs: Date.now() - t0,
+      detail: mode,
     })
 
     return res.json({
       answer: response.text || 'Location context retrieved.',
       mapSources,
+      widgetToken: groundingMetadata?.googleMapsWidgetContextToken || null,
+      updatedAt: new Date().toISOString(),
     })
   } catch (err: any) {
     recordAiEvent({

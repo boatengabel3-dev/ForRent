@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BookOpen,
   Building2,
+  ExternalLink,
   Lightbulb,
   MapPin,
   Mic,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
-import { buildWsUrl } from '../lib/aiClient'
+import { apiJson, buildWsUrl } from '../lib/aiClient'
 import { MicPcmStreamer, PcmAudioPlayer, isLiveAudioSupported } from '../lib/audioStream'
 import { TwiSpeechController } from '../lib/twiSpeechPlayer'
 import { REGIONS } from '../lib/constants'
@@ -41,11 +42,18 @@ function readSavedVoiceMuted(): boolean {
   }
 }
 
+interface GroundedSourceLink {
+  title: string
+  uri: string
+}
+
 interface TranscriptEntry {
   id: string
   role: 'assistant' | 'user' | 'system'
   text: string
   showCards?: boolean
+  mapSources?: GroundedSourceLink[]
+  webSources?: GroundedSourceLink[]
 }
 
 const ALLOWED_GUIDE_PATHS = new Set([
@@ -173,24 +181,40 @@ export function TwiVoiceGuide() {
 
   const isVisible = isRouteOpen || panelOpen
 
-  const addEntry = useCallback((role: TranscriptEntry['role'], text: string, showCards?: boolean) => {
-    const clean = text.trim()
-    if (!clean) return
-    setEntries((prev) => {
-      const last = prev[prev.length - 1]
-      if (last && last.role === role && last.text === clean) return prev
-      const next = [
-        ...prev,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          role,
-          text: clean,
-          showCards,
-        },
-      ]
-      return next.slice(-24)
-    })
-  }, [])
+  const addEntry = useCallback(
+    (
+      role: TranscriptEntry['role'],
+      text: string,
+      extra?:
+        | boolean
+        | {
+            showCards?: boolean
+            mapSources?: GroundedSourceLink[]
+            webSources?: GroundedSourceLink[]
+          }
+    ) => {
+      const clean = text.trim()
+      if (!clean) return
+      const opts = typeof extra === 'boolean' ? { showCards: extra } : extra || {}
+      setEntries((prev) => {
+        const last = prev[prev.length - 1]
+        if (last && last.role === role && last.text === clean) return prev
+        const next = [
+          ...prev,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            role,
+            text: clean,
+            showCards: opts.showCards,
+            mapSources: opts.mapSources,
+            webSources: opts.webSources,
+          },
+        ]
+        return next.slice(-24)
+      })
+    },
+    []
+  )
 
   useEffect(() => {
     if (!isVisible) return
@@ -218,8 +242,17 @@ export function TwiVoiceGuide() {
   }, [])
 
   const speakBrowserTwi = useCallback(
-    (text: string, showCards?: boolean) => {
-      addEntry('assistant', text, showCards)
+    (
+      text: string,
+      extra?:
+        | boolean
+        | {
+            showCards?: boolean
+            mapSources?: GroundedSourceLink[]
+            webSources?: GroundedSourceLink[]
+          }
+    ) => {
+      addEntry('assistant', text, extra)
       if (voiceMutedRef.current) return
       if (!twiSpeechRef.current) {
         twiSpeechRef.current = new TwiSpeechController()
@@ -656,7 +689,7 @@ export function TwiVoiceGuide() {
     }
   }
 
-  const submitQueryText = (raw: string) => {
+  const submitQueryText = async (raw: string) => {
     const clean = raw.trim()
     if (!clean) return
     addEntry('user', clean)
@@ -673,7 +706,7 @@ export function TwiVoiceGuide() {
     }
 
     const regionMatch = resolveGhanaRegion(clean)
-    if (regionMatch) {
+    if (regionMatch && clean.split(/\s+/).length <= 4 && !/\?/.test(clean)) {
       selectRegion(regionMatch.region)
       speakBrowserTwi(
         `Mate! Wo mantam yɛ ${regionMatch.region}. Yɛrebue adan a ɛwɔ ${regionMatch.region} ama wo.`,
@@ -682,6 +715,43 @@ export function TwiVoiceGuide() {
       setPanelOpen(false)
       nav(`/explore?region=${encodeURIComponent(regionMatch.region)}`)
       return
+    }
+
+    const looksLocation =
+      /(near|around|distance|direction|route|trotro|hospital|clinic|school|market|supermarket|airport|station|traffic|road|neighbourhood|neighborhood|area|bank|legon|east legon|spintex|madina|osu|labone|cantonments|tema|kumasi|takoradi|kasoa|accra|cape coast|tamale)/i.test(
+        clean
+      )
+
+    if (looksLocation) {
+      try {
+        const res = await apiJson('/api/ai/maps-assistant', {
+          body: {
+            prompt: clean,
+            areaLabel: selectedRegion ? `${selectedRegion}, Ghana` : 'Ghana',
+            mode: 'nearby',
+          },
+        })
+        speakBrowserTwi(res.answer || guideTargetInfo.twiSummary, {
+          mapSources: (res.mapSources || []).map((s: any) => ({ title: s.title, uri: s.uri })),
+        })
+        return
+      } catch {
+        // fall through to offline/local answers
+      }
+    }
+
+    try {
+      const wantsTwi = /[ɛɔ]/i.test(clean) || /\b(yɛ|wɔ|kɔ|adan|efie|sɛn|kyerɛ|me|wo)\b/i.test(clean)
+      const res = await apiJson('/api/ai/search-assistant', {
+        body: { question: clean, language: wantsTwi ? 'tw' : 'en' },
+      })
+      speakBrowserTwi(res.answer || guideTargetInfo.twiSummary, {
+        webSources: (res.webSources || []).map((s: any) => ({ title: s.title, uri: s.uri })),
+        showCards: /room|apartment|chamber|hall|single|self|hostel|dan|efie/i.test(clean),
+      })
+      return
+    } catch {
+      // fall through cleanly when server/API is offline
     }
 
     if (/momo|scam|safe|pay|advance|inspect|deposit/i.test(clean)) {
@@ -704,7 +774,7 @@ export function TwiVoiceGuide() {
     const clean = textInput.trim()
     if (!clean) return
     setTextInput('')
-    submitQueryText(clean)
+    void submitQueryText(clean)
   }
 
   const toggleMute = () => {
@@ -912,7 +982,43 @@ export function TwiVoiceGuide() {
                   <Lightbulb size={16} />
                 </span>
                 <div className={`twi-guide-msg ${entry.role}`}>
-                  <div>{entry.text}</div>
+                  <div style={{ whiteSpace: 'pre-line' }}>{entry.text}</div>
+                  {entry.mapSources && entry.mapSources.length > 0 && (
+                    <div className="gmp-sources-grid" style={{ marginTop: '.6rem' }}>
+                      {entry.mapSources.map((src, sIdx) => (
+                        <a
+                          key={`${src.uri}-${sIdx}`}
+                          href={src.uri}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="gmp-source-card"
+                        >
+                          <strong>
+                            <MapPin size={13} /> {src.title}
+                          </strong>
+                          <span className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem' }}>
+                            Open on Google Maps <ExternalLink size={11} />
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {entry.webSources && entry.webSources.length > 0 && (
+                    <div className="chips" style={{ marginTop: '.55rem' }}>
+                      {entry.webSources.slice(0, 4).map((src, sIdx) => (
+                        <a
+                          key={`${src.uri}-${sIdx}`}
+                          href={src.uri}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="chip"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          {src.title} <ExternalLink size={11} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {entry.showCards && (
                     <div className="twi-mini-cards">
                       {miniCards.map((p) => (

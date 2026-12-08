@@ -64,6 +64,8 @@ export default function Home() {
   const stats = useQuery({
     queryKey: ['public-stats'],
     enabled: isConfigured,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
     queryFn: async () =>
       ((await supabase.rpc('public_stats')).data ?? null) as {
         properties: number
@@ -76,6 +78,8 @@ export default function Home() {
   const regionalHomes = useQuery({
     queryKey: ['regional-homes', selectedRegion, entitled],
     enabled: Boolean(selectedRegion),
+    refetchInterval: 45_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       if (!isConfigured) {
         return SHOWCASE_PROPERTIES.filter((p) => p.region === selectedRegion)
@@ -99,6 +103,8 @@ export default function Home() {
   const previews = useQuery({
     queryKey: ['previews', 6],
     enabled: isConfigured,
+    refetchInterval: 45_000,
+    refetchOnWindowFocus: true,
     queryFn: async () =>
       ((await supabase.rpc('get_property_previews', { p_limit: 6 })).data ?? []) as any[],
   })
@@ -335,7 +341,7 @@ export default function Home() {
       </section>
 
       {/* How It Works */}
-      <section className="section" style={{ background: 'var(--bg-subtle)' }}>
+      <section className="section" style={{ background: 'color-mix(in srgb, var(--bg-subtle) 76%, transparent)' }}>
         <div className="container">
           <FlyIn direction="up">
             <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>

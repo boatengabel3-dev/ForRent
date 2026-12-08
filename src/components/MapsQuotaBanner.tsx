@@ -11,14 +11,15 @@ export function MapsQuotaBanner() {
         <span className="maps-quota-msg">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            {mapsQuotaIssue}{' '}
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
-              href="https://developers.google.com/maps/documentation/javascript/demo-key?utm_campaign=gmp_git_agentskills_v1"
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noreferrer"
             >
-              Learn more
-            </a>
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
           </span>
         </span>
         <button

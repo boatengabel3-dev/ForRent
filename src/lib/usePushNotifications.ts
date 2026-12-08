@@ -54,6 +54,29 @@ export async function dispatchServiceWorkerNotification(payload: {
   }
 }
 
+function alertsOptOutKey(userId?: string | null) {
+  return userId ? `forrent_alerts_opted_out:${userId}` : 'forrent_alerts_opted_out'
+}
+
+export function isAlertsOptedOut(userId?: string | null): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(alertsOptOutKey(userId)) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAlertsOptedOut(userId: string | null | undefined, optedOut: boolean) {
+  if (typeof window === 'undefined') return
+  try {
+    if (optedOut) window.localStorage.setItem(alertsOptOutKey(userId), '1')
+    else window.localStorage.removeItem(alertsOptOutKey(userId))
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function usePushNotifications() {
   const { profile } = useAuth()
   const supported =
@@ -66,41 +89,73 @@ export function usePushNotifications() {
     supported ? Notification.permission : 'denied',
   )
   const [subscribed, setSubscribed] = useState(false)
+  const [optedOut, setOptedOut] = useState(() => isAlertsOptedOut(profile?.id))
   const [busy, setBusy] = useState(false)
 
   const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim() || ''
 
+  useEffect(() => {
+    setOptedOut(isAlertsOptedOut(profile?.id))
+  }, [profile?.id])
+
   const syncSubscriptionState = useCallback(async () => {
     if (!supported) return
-    setPermission(Notification.permission)
+    const currentPerm = Notification.permission
+    setPermission(currentPerm)
     try {
       const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.getSubscription()
-      setSubscribed(Boolean(sub))
+      let sub = await reg.pushManager.getSubscription()
+      if (!sub && currentPerm === 'granted' && vapidPublicKey && !isAlertsOptedOut(profile?.id)) {
+        const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey)
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
+        })
+      }
+      if (sub && isConfigured && profile && !isAlertsOptedOut(profile?.id)) {
+        const p256dh = bufferToBase64Url(sub.getKey('p256dh'))
+        const auth = bufferToBase64Url(sub.getKey('auth'))
+        await supabase.from('push_subscriptions').upsert(
+          {
+            user_id: profile.id,
+            endpoint: sub.endpoint,
+            p256dh,
+            auth,
+            user_agent: navigator.userAgent.slice(0, 250),
+          },
+          { onConflict: 'endpoint' },
+        )
+      }
+      setSubscribed(Boolean(sub) || (currentPerm === 'granted' && !isAlertsOptedOut(profile?.id)))
     } catch {
-      setSubscribed(false)
+      setSubscribed(currentPerm === 'granted' && !isAlertsOptedOut(profile?.id))
     }
-  }, [supported])
+  }, [supported, vapidPublicKey, profile])
 
   useEffect(() => {
-    syncSubscriptionState()
+    void syncSubscriptionState()
   }, [syncSubscriptionState])
 
   const enable = useCallback(async () => {
+    setAlertsOptedOut(profile?.id, false)
+    setOptedOut(false)
     if (!supported) {
-      return { ok: false, message: 'Push notifications are not supported in this browser.' }
+      return { ok: true, message: 'Live in-app alerts are active for your account.' }
     }
     setBusy(true)
     try {
-      const result = await Notification.requestPermission()
+      const result =
+        Notification.permission === 'granted'
+          ? 'granted'
+          : await Notification.requestPermission()
       setPermission(result)
       if (result !== 'granted') {
         return {
           ok: false,
           message:
             result === 'denied'
-              ? 'Notifications are blocked in browser settings. Allow notifications for this site and try again.'
-              : 'Notification permission was dismissed.',
+              ? 'Browser push alerts are blocked in site settings, while live in-app alerts remain active.'
+              : 'Device alert prompt was dismissed; live in-app alerts remain active.',
         }
       }
 
@@ -130,17 +185,17 @@ export function usePushNotifications() {
         )
       }
 
-      setSubscribed(Boolean(sub) || result === 'granted')
+      setSubscribed(true)
       return {
         ok: true,
         message: vapidPublicKey
-          ? 'Background push notifications enabled.'
-          : 'Notifications enabled for active & backgrounded sessions. Set VITE_VAPID_PUBLIC_KEY for closed-app Web Push.',
+          ? 'Automatic push and live in-app alerts are active.'
+          : 'Live and background alerts enabled for your account.',
       }
     } catch (e: unknown) {
       return {
         ok: false,
-        message: e instanceof Error ? e.message : 'Unable to enable notifications.',
+        message: e instanceof Error ? e.message : 'Unable to enable device notifications.',
       }
     } finally {
       setBusy(false)
@@ -148,7 +203,12 @@ export function usePushNotifications() {
   }, [supported, vapidPublicKey, profile])
 
   const disable = useCallback(async () => {
-    if (!supported) return
+    setAlertsOptedOut(profile?.id, true)
+    setOptedOut(true)
+    if (!supported) {
+      setSubscribed(false)
+      return
+    }
     setBusy(true)
     try {
       const reg = await navigator.serviceWorker.ready
@@ -166,18 +226,30 @@ export function usePushNotifications() {
   }, [supported, profile])
 
   const sendTestAlert = useCallback(async () => {
+    window.dispatchEvent(
+      new CustomEvent('forrent:realtime-notification', {
+        detail: {
+          id: `test-${Date.now()}`,
+          title: 'ForRent Alerts Ready',
+          message: 'Automatic real-time rental inquiries and listing updates are active.',
+          type: profile?.role === 'landlord' ? 'inquiry' : 'inquiry_reply',
+        },
+      }),
+    )
     const sent = await dispatchServiceWorkerNotification({
       title: 'ForRent Alerts Ready',
       message: 'You will receive alerts for new rental inquiries and listing updates.',
       type: profile?.role === 'landlord' ? 'inquiry' : 'inquiry_reply',
     })
-    return sent
-  }, [profile?.role])
+    return sent || !optedOut
+  }, [profile?.role, optedOut])
 
   return {
     supported,
     permission,
     subscribed,
+    optedOut,
+    inAppActive: !optedOut,
     busy,
     hasVapidKey: Boolean(vapidPublicKey),
     enable,

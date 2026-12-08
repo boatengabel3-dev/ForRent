@@ -55,52 +55,60 @@ export default function Notifications() {
   return (
     <div className="stack">
       <div className="stack" data-tour={TOUR_ANCHORS.NOTIFICATIONS_MAIN}>
-        {push.supported && (
-          <div className="card flat stack" style={{ gap: '.75rem' }}>
-            <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
-              <div className="row" style={{ gap: '.75rem' }}>
-                {push.permission === 'granted' ? (
-                  <BellRing size={20} color="#123C32" />
-                ) : (
-                  <BellOff size={20} color="#6E6A61" />
-                )}
-                <div>
-                  <strong>Device Push Alerts</strong>
-                  <p className="small muted" style={{ margin: 0 }}>
-                    {push.permission === 'granted'
-                      ? 'Enabled for new rental inquiries and listing status updates.'
-                      : push.permission === 'denied'
-                        ? 'Notifications are blocked in your browser settings.'
-                        : 'Get notified about new rental inquiries and listing updates even when the app is closed.'}
-                  </p>
+        <div className="card flat stack" style={{ gap: '.75rem' }}>
+          <div className="row between" style={{ gap: '1rem', flexWrap: 'wrap' }}>
+            <div className="row" style={{ gap: '.75rem' }}>
+              {push.inAppActive ? (
+                <BellRing size={20} color="#E5BA58" />
+              ) : (
+                <BellOff size={20} color="#6E6A61" />
+              )}
+              <div>
+                <div className="row" style={{ gap: '.5rem' }}>
+                  <strong>Automatic Real-Time Alerts</strong>
+                  <span className={`badge ${push.inAppActive ? 'ok' : ''}`}>
+                    {push.inAppActive ? 'Auto-On' : 'Paused'}
+                  </span>
                 </div>
-              </div>
-              <div className="row">
-                {push.permission === 'granted' ? (
-                  <>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={handleTestPush} disabled={push.busy}>
-                      Test alert
-                    </button>
-                    {push.subscribed && (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={handleDisablePush} disabled={push.busy}>
-                        Turn off
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handleEnablePush} disabled={push.busy}>
-                    {push.busy ? 'Enabling…' : 'Enable alerts'}
-                  </button>
-                )}
+                <p className="small muted" style={{ margin: '.15rem 0 0' }}>
+                  {push.optedOut
+                    ? 'Alerts are paused on this device. Turn them back on to receive instant updates.'
+                    : push.permission === 'granted'
+                      ? 'Automatically enabled for live inquiries, bookings, and listing updates (in-app & device push).'
+                      : push.permission === 'denied'
+                        ? 'Live in-app alerts are active. Allow notifications in your browser settings for background device popups.'
+                        : 'Live in-app alerts are active automatically for all users. Allow browser alerts to receive background device notifications.'}
+                </p>
               </div>
             </div>
-            {pushFeedback && (
-              <p className="small muted" style={{ margin: 0 }}>
-                {pushFeedback}
-              </p>
-            )}
+            <div className="row">
+              {push.inAppActive ? (
+                <>
+                  {push.supported && push.permission !== 'granted' && (
+                    <button type="button" className="btn btn-gold btn-sm" onClick={handleEnablePush} disabled={push.busy}>
+                      {push.busy ? 'Enabling…' : 'Allow device popups'}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={handleTestPush} disabled={push.busy}>
+                    Test alert
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={handleDisablePush} disabled={push.busy}>
+                    Turn off
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleEnablePush} disabled={push.busy}>
+                  {push.busy ? 'Enabling…' : 'Enable alerts'}
+                </button>
+              )}
+            </div>
           </div>
-        )}
+          {pushFeedback && (
+            <p className="small muted" style={{ margin: 0 }}>
+              {pushFeedback}
+            </p>
+          )}
+        </div>
 
         <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
           <div className="segmented-tabs" role="group" aria-label="Filter notifications">

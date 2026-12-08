@@ -14,9 +14,13 @@ import {
   Calendar,
   Compass,
   ExternalLink,
+  LocateFixed,
+  Lock,
   MapPin,
   Navigation,
+  Route,
   Search,
+  Send,
   ShieldCheck,
 } from 'lucide-react'
 import { useAccessibility } from '../context/AccessibilityContext'
@@ -33,8 +37,49 @@ export const MAPS_API_KEY = (
   ''
 ).trim()
 
-const ATTRIBUTION_IDS = ['gmp_mcp_codeassist_v1_aistudio', 'gmp_git_agentskills_v1']
+const ATTRIBUTION_IDS = ['gmp_mcp_codeassist_v1_aistudio']
 const ACCRA_DEFAULT = { lat: 5.6037, lng: -0.187 }
+
+export interface RouteStepInfo {
+  instruction: string
+  maneuver: string
+  distanceText: string
+  durationText: string
+}
+
+export interface RouteSummaryInfo {
+  distanceText: string
+  durationText: string
+  distanceMeters: number
+  steps: RouteStepInfo[]
+}
+
+export function requestCurrentPosition(): Promise<{ lat: number; lng: number }> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      reject(new Error('Location services are not supported in this browser.'))
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        })
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          reject(new Error('Location access was denied. Enable browser location or pick an address below.'))
+        } else if (err.code === err.TIMEOUT) {
+          reject(new Error('Getting your GPS location timed out. Try again or search your area below.'))
+        } else {
+          reject(new Error('Could not detect your current GPS location right now.'))
+        }
+      },
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+    )
+  })
+}
 
 type AdvancedMarkerInstance = google.maps.marker.AdvancedMarkerElement
 
@@ -95,6 +140,7 @@ function RoutePreview({
   destLat,
   destLng,
   travelMode,
+  fitViewport = true,
   onSummary,
 }: {
   originLat: number
@@ -102,15 +148,19 @@ function RoutePreview({
   destLat: number
   destLng: number
   travelMode: 'DRIVING' | 'WALKING' | 'TRANSIT'
-  onSummary: (info: { distanceText: string; durationText: string } | null) => void
+  fitViewport?: boolean
+  onSummary: (info: RouteSummaryInfo | null) => void
 }) {
   const map = useMap()
   const routesLib = useMapsLibrary('routes')
+  const { setMapsQuotaIssue } = useAccessibility()
   const polylinesRef = useRef<google.maps.Polyline[]>([])
   const lastFetchedKeyRef = useRef<string | null>(null)
   const inFlightRef = useRef<{ key: string; promise: ComputeRoutesPromise } | null>(null)
   const onSummaryRef = useRef(onSummary)
+  const setQuotaRef = useRef(setMapsQuotaIssue)
   onSummaryRef.current = onSummary
+  setQuotaRef.current = setMapsQuotaIssue
 
   useEffect(() => {
     if (!routesLib || !map) {
@@ -138,7 +188,7 @@ function RoutePreview({
         origin: { lat: originLat, lng: originLng },
         destination: { lat: destLat, lng: destLng },
         travelMode: travelMode as google.maps.TravelModeString,
-        fields: ['path', 'distanceMeters', 'durationMillis', 'viewport'],
+        fields: ['path', 'distanceMeters', 'durationMillis', 'viewport', 'legs', 'localizedValues'],
       })
       inFlightRef.current = { key: requestKey, promise: activePromise }
     }
@@ -155,33 +205,85 @@ function RoutePreview({
         const route = routes[0]
         const newPolylines = route.createPolylines()
         newPolylines.forEach((polyline: google.maps.Polyline) => {
-          polyline.setOptions({ strokeColor: '#E5BA58', strokeOpacity: 0.92, strokeWeight: 5 })
+          polyline.setOptions({ strokeColor: '#E5BA58', strokeOpacity: 0.94, strokeWeight: 5 })
           polyline.setMap(map)
         })
         polylinesRef.current = newPolylines
-        if (route.viewport) map.fitBounds(route.viewport)
+        if (fitViewport && route.viewport) map.fitBounds(route.viewport)
 
-        const distKm =
-          typeof route.distanceMeters === 'number'
-            ? (route.distanceMeters / 1000).toFixed(1) + ' km'
-            : ''
-        const mins =
-          typeof route.durationMillis === 'number'
-            ? Math.max(1, Math.round(route.durationMillis / 60000)) + ' min'
-            : ''
-        onSummaryRef.current(distKm || mins ? { distanceText: distKm, durationText: mins } : null)
+        const rawSteps = (route.legs || []).flatMap((leg: any) => leg?.steps || [])
+        const steps: RouteStepInfo[] = rawSteps
+          .map((st: any) => {
+            const td = st.transitDetails as any
+            const transitLabel = td?.transitLine?.nameShort || td?.transitLine?.name || ''
+            const rawInst = String(st.instructions || '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+            const fallbackInst = st.maneuver
+              ? String(st.maneuver).replace(/_/g, ' ').toLowerCase()
+              : 'Continue along route'
+            const baseInst = rawInst || fallbackInst
+            const instruction =
+              transitLabel && !baseInst.includes(transitLabel)
+                ? `${baseInst} (${transitLabel})`
+                : baseInst
+            const distanceText =
+              st.localizedValues?.distance?.text ||
+              (typeof st.distanceMeters === 'number'
+                ? st.distanceMeters >= 1000
+                  ? `${(st.distanceMeters / 1000).toFixed(1)} km`
+                  : `${Math.round(st.distanceMeters)} m`
+                : '')
+            const durationText =
+              st.localizedValues?.staticDuration?.text ||
+              (typeof st.staticDurationMillis === 'number'
+                ? `${Math.max(1, Math.round(st.staticDurationMillis / 60000))} min`
+                : '')
+            return {
+              instruction,
+              maneuver: String(st.maneuver || 'STRAIGHT'),
+              distanceText,
+              durationText,
+            }
+          })
+          .filter((s: RouteStepInfo) => Boolean(s.instruction))
+
+        const distanceMeters = typeof route.distanceMeters === 'number' ? route.distanceMeters : 0
+        const distText =
+          (route as any).localizedValues?.distance?.text ||
+          (typeof route.distanceMeters === 'number'
+            ? route.distanceMeters >= 1000
+              ? `${(route.distanceMeters / 1000).toFixed(1)} km`
+              : `${Math.round(route.distanceMeters)} m`
+            : '')
+        const durText =
+          (route as any).localizedValues?.duration?.text ||
+          (typeof route.durationMillis === 'number'
+            ? `${Math.max(1, Math.round(route.durationMillis / 60000))} min`
+            : '')
+
+        onSummaryRef.current(
+          distText || durText || steps.length > 0
+            ? { distanceText: distText, durationText: durText, distanceMeters, steps }
+            : null
+        )
       })
-      .catch(() => {
+      .catch((err: any) => {
         if (cancelled) return
         if (inFlightRef.current?.key === requestKey) inFlightRef.current = null
         lastFetchedKeyRef.current = requestKey
+        const msg = String(err?.message || err || '')
+        if (/RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT|QuotaExceeded|429/i.test(msg)) {
+          setQuotaRef.current('Google Maps Platform quota reached for route calculations.')
+        }
         onSummaryRef.current(null)
       })
 
     return () => {
       cancelled = true
     }
-  }, [routesLib, map, originLat, originLng, destLat, destLng, travelMode])
+  }, [routesLib, map, originLat, originLng, destLat, destLng, travelMode, fitViewport])
 
   useEffect(() => {
     return () => {
@@ -202,6 +304,7 @@ function GhanaPlaceSearchBox({
   onSelectPlace: (place: { name: string; address: string; lat: number; lng: number }) => void
 }) {
   const placesLib = useMapsLibrary('places')
+  const { setMapsQuotaIssue } = useAccessibility()
   const [input, setInput] = useState('')
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([])
   const [busy, setBusy] = useState(false)
@@ -242,12 +345,16 @@ function GhanaPlaceSearchBox({
           setSuggestions(res.suggestions || [])
           setBusy(false)
         })
-        .catch(() => {
+        .catch((e: any) => {
           if (cancelled) return
           completed = true
           setSuggestions([])
           setBusy(false)
           setErr(true)
+          const msg = String(e?.message || e || '')
+          if (/RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT|429/i.test(msg)) {
+            setMapsQuotaIssue('Google Maps Platform quota reached for place autocomplete.')
+          }
         })
     }, 300)
 
@@ -259,7 +366,7 @@ function GhanaPlaceSearchBox({
         setBusy(false)
       }
     }
-  }, [placesLib, input])
+  }, [placesLib, input, setMapsQuotaIssue])
 
   const pick = useCallback(
     async (s: google.maps.places.AutocompleteSuggestion) => {
@@ -280,11 +387,15 @@ function GhanaPlaceSearchBox({
         setSuggestions([])
         sessionTokenRef.current = null
         lastFetchedRef.current = null
-      } catch {
+      } catch (e: any) {
         setErr(true)
+        const msg = String(e?.message || e || '')
+        if (/RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT|429/i.test(msg)) {
+          setMapsQuotaIssue('Google Maps Platform quota reached.')
+        }
       }
     },
-    [placesLib, onSelectPlace]
+    [placesLib, onSelectPlace, setMapsQuotaIssue]
   )
 
   return (
@@ -361,8 +472,8 @@ function MapStrip({
                   </span>
                 )}
                 {dist !== null && (
-                  <span className="small" style={{ fontSize: '.68rem', color: 'rgba(247,246,241,0.68)' }}>
-                    ~{dist.toFixed(1)} km
+                  <span className="small" style={{ fontSize: '.68rem', color: '#E5BA58', fontWeight: 700 }}>
+                    {dist.toFixed(1)} km away
                   </span>
                 )}
               </div>
@@ -431,15 +542,48 @@ export function ExplorePropertyMap({
   landmarkCenter,
   onLandmarkChange,
   onBookViewing,
+  onUseMyLocation,
+  geoBusy,
+  geoError,
 }: {
   properties: PropertyCardData[]
   landmarkCenter: { name: string; lat: number; lng: number } | null
   onLandmarkChange: (lm: { name: string; lat: number; lng: number } | null) => void
   onBookViewing?: (p: PropertyCardData) => void
+  onUseMyLocation?: () => void
+  geoBusy?: boolean
+  geoError?: string
 }) {
   const { setMapsQuotaIssue } = useAccessibility()
   const [selectedId, setSelectedId] = useState<string | null>(properties[0]?.id ?? null)
   const [selectedMarker, setSelectedMarker] = useState<AdvancedMarkerInstance | null>(null)
+  const [exploreRoute, setExploreRoute] = useState<RouteSummaryInfo | null>(null)
+  const [localGeoBusy, setLocalGeoBusy] = useState(false)
+  const [localGeoErr, setLocalGeoErr] = useState('')
+
+  useEffect(() => {
+    setExploreRoute(null)
+  }, [selectedId, landmarkCenter?.lat, landmarkCenter?.lng])
+
+  const handleUseLocation = async () => {
+    if (onUseMyLocation) {
+      onUseMyLocation()
+      return
+    }
+    setLocalGeoBusy(true)
+    setLocalGeoErr('')
+    try {
+      const coords = await requestCurrentPosition()
+      onLandmarkChange({ name: 'My Current Location', lat: coords.lat, lng: coords.lng })
+    } catch (e: any) {
+      setLocalGeoErr(e?.message || 'Could not access your GPS location.')
+    } finally {
+      setLocalGeoBusy(false)
+    }
+  }
+
+  const effectiveGeoBusy = geoBusy ?? localGeoBusy
+  const effectiveGeoErr = geoError || localGeoErr
 
   const pins = properties.map((p) => {
     const exact = p.latitude != null && p.longitude != null && !Number.isNaN(Number(p.latitude))
@@ -455,7 +599,7 @@ export function ExplorePropertyMap({
   const center =
     landmarkCenter ?? (pins[0] ? { lat: pins[0].lat, lng: pins[0].lng } : ACCRA_DEFAULT)
 
-  // Normalized coordinates for dark-emerald & gold-artery interactive vector canvas
+  // Normalized coordinates for fallback vector canvas when MAPS_API_KEY is absent
   const vectorPinPositions = (() => {
     if (!pins.length) return []
     const lats = pins.map((p) => p.lat)
@@ -487,22 +631,33 @@ export function ExplorePropertyMap({
           <div className="row" style={{ gap: '.45rem' }}>
             <Compass size={17} color="#E5BA58" />
             <strong style={{ color: '#FFFFFF', fontSize: '.96rem' }}>
-              Interactive Ghana Map{landmarkCenter ? ` · Near ${landmarkCenter.name}` : ''}
+              Interactive Ghana Map{landmarkCenter ? ` · From ${landmarkCenter.name}` : ''}
             </strong>
           </div>
-          {landmarkCenter && (
+          <div className="row" style={{ gap: '.45rem' }}>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => onLandmarkChange(null)}
+              className="btn btn-gold btn-sm"
+              disabled={effectiveGeoBusy}
+              onClick={() => void handleUseLocation()}
             >
-              Reset focus
+              <LocateFixed size={14} />
+              {effectiveGeoBusy ? 'Locating…' : 'Use My Location'}
             </button>
-          )}
+            {landmarkCenter && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => onLandmarkChange(null)}
+              >
+                Reset focus
+              </button>
+            )}
+          </div>
         </div>
+        {effectiveGeoErr && <div className="alert bad">{effectiveGeoErr}</div>}
 
         <div className="gmp-map-canvas" style={{ position: 'relative' }}>
-          {/* Dark-Emerald & Gold Artery Stylized Ghana Map */}
           <svg
             viewBox="0 0 800 420"
             preserveAspectRatio="xMidYMid slice"
@@ -524,8 +679,6 @@ export function ExplorePropertyMap({
             <path d="M40 235 C 240 205, 480 245, 760 185" fill="none" stroke="rgba(229,186,88,0.34)" strokeWidth="1.9" />
             <path d="M310 10 C 335 140, 355 260, 380 410" fill="none" stroke="rgba(229,186,88,0.36)" strokeWidth="2" />
             <path d="M530 20 C 510 140, 495 250, 560 390" fill="none" stroke="rgba(229,186,88,0.28)" strokeWidth="1.6" />
-            <path d="M160 320 C 260 220, 420 120, 650 38" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.2" />
-            <path d="M130 95 Q 250 110, 390 80 T 680 120" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
           </svg>
 
           {vectorPinPositions.map(({ prop, approx, leftPct, topPct }) => {
@@ -571,7 +724,8 @@ export function ExplorePropertyMap({
             >
               <MapPin size={13} color="#E5BA58" />
               <span>
-                {selectedPin.prop.neighbourhood || selectedPin.prop.city} · {selectedPin.prop.region}
+                {selectedPin.prop.neighbourhood || selectedPin.prop.city}
+                {selectedPin.dist !== null ? ` · ~${selectedPin.dist.toFixed(1)} km away` : ''}
               </span>
             </div>
           )}
@@ -614,15 +768,24 @@ export function ExplorePropertyMap({
         onError={() => setMapsQuotaIssue('Google Maps failed to load or demo quota was exceeded.')}
       >
         <div className="gmp-controls-row">
-          <div style={{ flex: '1 1 260px' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${landmarkCenter?.name === 'My Current Location' ? 'btn-gold' : 'btn-primary'}`}
+            disabled={effectiveGeoBusy}
+            onClick={() => void handleUseLocation()}
+          >
+            <LocateFixed size={14} />
+            <span>{effectiveGeoBusy ? 'Locating…' : 'Use My Location'}</span>
+          </button>
+          <div style={{ flex: '1 1 240px' }}>
             <GhanaPlaceSearchBox
-              placeholder="Search Ghanaian landmark or area (e.g. Legon, KNUST, Accra Mall)"
+              placeholder="Search starting point or landmark in Ghana (e.g. Legon, Circle)"
               onSelectPlace={(pl) => onLandmarkChange({ name: pl.name, lat: pl.lat, lng: pl.lng })}
             />
           </div>
           <select
             className="input"
-            style={{ maxWidth: 260 }}
+            style={{ maxWidth: 230 }}
             aria-label="Filter near Ghanaian landmark"
             value={landmarkCenter?.name || ''}
             onChange={(e) => {
@@ -643,6 +806,8 @@ export function ExplorePropertyMap({
             </button>
           )}
         </div>
+
+        {effectiveGeoErr && <div className="alert bad">{effectiveGeoErr}</div>}
 
         <div className="gmp-map-canvas">
           <GoogleMap
@@ -665,6 +830,17 @@ export function ExplorePropertyMap({
               >
                 <Pin background="#D4A84F" borderColor="#123C32" glyphColor="#123C32" />
               </AdvancedMarker>
+            )}
+            {landmarkCenter && selectedPin && (
+              <RoutePreview
+                originLat={landmarkCenter.lat}
+                originLng={landmarkCenter.lng}
+                destLat={selectedPin.lat}
+                destLng={selectedPin.lng}
+                travelMode="DRIVING"
+                fitViewport={false}
+                onSummary={setExploreRoute}
+              />
             )}
             {pins.map(({ prop, lat, lng, approx }, idx) => (
               <AdvancedMarkerWithRef
@@ -703,18 +879,30 @@ export function ExplorePropertyMap({
                       Approximate area marker (exact pin hidden or not set)
                     </div>
                   )}
-                  {selectedPin.dist !== null && (
-                    <div className="small" style={{ color: '#123C32' }}>
-                      ~{selectedPin.dist.toFixed(1)} km from {landmarkCenter?.name}
+                  {exploreRoute && landmarkCenter ? (
+                    <div className="small" style={{ color: '#123C32', fontWeight: 700, marginTop: '.2rem' }}>
+                      Road route from {landmarkCenter.name}: {exploreRoute.distanceText} ·{' '}
+                      {exploreRoute.durationText}
                     </div>
-                  )}
-                  <Link
-                    className="btn btn-primary btn-sm"
-                    to={`/properties/${selectedPin.prop.id}`}
-                    style={{ marginTop: '.45rem' }}
-                  >
-                    View listing
-                  </Link>
+                  ) : selectedPin.dist !== null && landmarkCenter ? (
+                    <div className="small" style={{ color: '#123C32', fontWeight: 600 }}>
+                      ~{selectedPin.dist.toFixed(1)} km from {landmarkCenter.name}
+                    </div>
+                  ) : null}
+                  <div className="row" style={{ gap: '.35rem', marginTop: '.45rem' }}>
+                    <Link
+                      className="btn btn-primary btn-sm"
+                      to={`/properties/${selectedPin.prop.id}`}
+                    >
+                      View listing
+                    </Link>
+                    <Link
+                      className="btn btn-gold btn-sm"
+                      to={`/properties/${selectedPin.prop.id}#property-location`}
+                    >
+                      Directions →
+                    </Link>
+                  </div>
                 </div>
               </InfoWindow>
             )}
@@ -730,7 +918,8 @@ export function ExplorePropertyMap({
 
         <p className="small muted" style={{ margin: 0 }}>
           Map pins marked with dashed outlines show approximate neighbourhood locations when exact
-          coordinates are hidden or not supplied by the landlord.
+          coordinates are hidden or not supplied by the landlord. Tap any house pin while your location
+          or landmark is set to preview the road route and distance.
         </p>
       </APIProvider>
     </div>
@@ -751,56 +940,274 @@ export function PropertyDetailMap({
   const targetLng = p.entitled && exact ? Number(p.longitude) : fallback?.lng ?? ACCRA_DEFAULT.lng
   const isApprox = !exact || !p.entitled
 
-  const [commuteTarget, setCommuteTarget] = useState<{
+  const [origin, setOrigin] = useState<{
     name: string
     lat: number
     lng: number
+    isUserGps?: boolean
   } | null>(null)
+  const [geoBusy, setGeoBusy] = useState(false)
+  const [geoError, setGeoError] = useState('')
   const [travelMode, setTravelMode] = useState<'DRIVING' | 'WALKING' | 'TRANSIT'>('DRIVING')
-  const [routeSummary, setRouteSummary] = useState<{
-    distanceText: string
-    durationText: string
-  } | null>(null)
+  const [routeSummary, setRouteSummary] = useState<RouteSummaryInfo | null>(null)
+  const [showSteps, setShowSteps] = useState(true)
+
   const [nearbyBusy, setNearbyBusy] = useState(false)
   const [nearbyError, setNearbyError] = useState('')
+  const [nearbyTopic, setNearbyTopic] = useState('trotro stops, transit & key essentials')
+  const [customAsk, setCustomAsk] = useState('')
   const [nearbyData, setNearbyData] = useState<{
     answer: string
     mapSources: { title: string; uri: string; reviewSnippets?: string[] }[]
+    updatedAt?: string
   } | null>(null)
 
-  const askMapsGrounding = async (topic: string) => {
-    setNearbyBusy(true)
-    setNearbyError('')
+  const autoFetchedIdRef = useRef<string | null>(null)
+
+  const areaName = [p.neighbourhood, p.district, p.city, p.region, 'Ghana']
+    .filter(Boolean)
+    .join(', ')
+
+  const askMapsGrounding = useCallback(
+    async (topic: string, mode: 'nearby' | 'commute' | 'pulse' = 'pulse') => {
+      setNearbyTopic(topic)
+      setNearbyBusy(true)
+      setNearbyError('')
+      try {
+        const res = await apiJson('/api/ai/maps-assistant', {
+          body: {
+            prompt: `Around ${areaName}: provide real-time Google Maps information about ${topic}.`,
+            areaLabel: areaName,
+            mode,
+            latitude: targetLat,
+            longitude: targetLng,
+          },
+        })
+        setNearbyData(res)
+      } catch (e: any) {
+        setNearbyError(e?.message || 'Could not load real-time neighbourhood intelligence right now.')
+      } finally {
+        setNearbyBusy(false)
+      }
+    },
+    [areaName, targetLat, targetLng]
+  )
+
+  // Automatically fetch a fresh Google Maps neighbourhood pulse once per property view
+  useEffect(() => {
+    const pid = String(p?.id || areaName)
+    if (autoFetchedIdRef.current === pid) return
+    autoFetchedIdRef.current = pid
+    void askMapsGrounding('trotro & transit stops, supermarkets, clinics & live area highlights', 'pulse')
+  }, [p?.id, areaName, askMapsGrounding])
+
+  const useMyLocation = async () => {
+    setGeoBusy(true)
+    setGeoError('')
     try {
-      const areaName = [p.neighbourhood, p.district, p.city, p.region, 'Ghana']
-        .filter(Boolean)
-        .join(', ')
-      const res = await apiJson('/api/ai/maps-assistant', {
-        body: {
-          prompt: `Around ${areaName}: find ${topic} (transport / trotro stations, schools, clinics/hospitals, markets, and safety notes).`,
-          latitude: targetLat,
-          longitude: targetLng,
-        },
+      const coords = await requestCurrentPosition()
+      setRouteSummary(null)
+      setOrigin({
+        name: 'My Current Location',
+        lat: coords.lat,
+        lng: coords.lng,
+        isUserGps: true,
       })
-      setNearbyData(res)
     } catch (e: any) {
-      setNearbyError(e?.message || 'Could not load nearby places right now.')
+      setGeoError(e?.message || 'Unable to detect your location.')
     } finally {
-      setNearbyBusy(false)
+      setGeoBusy(false)
     }
   }
 
-  const externalDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}`
+  const directDistanceKm = origin
+    ? haversineKm(origin.lat, origin.lng, targetLat, targetLng)
+    : null
+
+  const googleMapsMode =
+    travelMode === 'WALKING' ? 'walking' : travelMode === 'TRANSIT' ? 'transit' : 'driving'
+
+  const externalDirectionsUrl = origin
+    ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${targetLat},${targetLng}&travelmode=${googleMapsMode}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}&travelmode=${googleMapsMode}`
+
+  const renderOriginAndRouteControls = (showAutocomplete: boolean) => (
+    <div className="gmp-directions-card">
+      <div className="row between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+        <strong style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+          <Route size={17} color="var(--gold-2)" />
+          Distance &amp; Directions to This House
+        </strong>
+        {origin && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setOrigin(null)
+              setRouteSummary(null)
+            }}
+          >
+            Clear origin
+          </button>
+        )}
+      </div>
+
+      <div className="gmp-origin-bar">
+        <button
+          type="button"
+          className={`btn btn-sm ${origin?.isUserGps ? 'btn-gold' : 'btn-primary'}`}
+          disabled={geoBusy}
+          onClick={() => void useMyLocation()}
+        >
+          <LocateFixed size={15} />
+          <span>{geoBusy ? 'Locating…' : 'Use My Location'}</span>
+        </button>
+
+        {showAutocomplete ? (
+          <GhanaPlaceSearchBox
+            placeholder="Search your starting point in Ghana (e.g. Circle, Legon, Tema)…"
+            onSelectPlace={(pl) => {
+              setGeoError('')
+              setRouteSummary(null)
+              setOrigin({ name: pl.name, lat: pl.lat, lng: pl.lng })
+            }}
+          />
+        ) : (
+          <span className="small muted">Pick your starting landmark or GPS location</span>
+        )}
+
+        <select
+          className="input"
+          aria-label="Pick a Ghanaian starting landmark"
+          value={!origin?.isUserGps ? origin?.name || '' : ''}
+          onChange={(e) => {
+            const lm = GHANA_LANDMARKS.find((x) => x.name === e.target.value)
+            setGeoError('')
+            setRouteSummary(null)
+            setOrigin(lm ? { name: lm.name, lat: lm.lat, lng: lm.lng } : null)
+          }}
+        >
+          <option value="">Or pick Ghanaian landmark…</option>
+          {GHANA_LANDMARKS.map((lm) => (
+            <option key={lm.id} value={lm.name}>
+              From {lm.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {geoError && <div className="alert bad">{geoError}</div>}
+
+      {origin && (
+        <>
+          <div className="filter-pills-row" style={{ marginBottom: 0 }}>
+            {(
+              [
+                { id: 'DRIVING', label: 'Driving / Car' },
+                { id: 'TRANSIT', label: 'Trotro / Transit' },
+                { id: 'WALKING', label: 'Walking' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`filter-pill${travelMode === m.id ? ' active' : ''}`}
+                onClick={() => {
+                  setRouteSummary(null)
+                  setTravelMode(m.id)
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="gmp-route-metrics">
+            <div>
+              <div className="gmp-metric-figures">
+                <span className="gmp-metric-dist">
+                  {routeSummary?.distanceText ||
+                    (directDistanceKm !== null ? `~${directDistanceKm.toFixed(1)} km (direct)` : 'Calculating…')}
+                </span>
+                {routeSummary?.durationText && (
+                  <span className="gmp-metric-time">· {routeSummary.durationText}</span>
+                )}
+              </div>
+              <div className="small muted" style={{ marginTop: '.2rem' }}>
+                From <strong>{origin.name}</strong> to{' '}
+                <strong>
+                  {isApprox
+                    ? `${[p.neighbourhood, p.city].filter(Boolean).join(', ')} (approx. area)`
+                    : p.title}
+                </strong>
+                {directDistanceKm !== null && routeSummary?.distanceText
+                  ? ` · ${directDistanceKm.toFixed(1)} km straight-line`
+                  : ''}
+              </div>
+            </div>
+
+            <div className="row" style={{ gap: '.45rem', flexWrap: 'wrap' }}>
+              {isApprox && onUnlockLocation && (
+                <button type="button" className="btn btn-gold btn-sm" onClick={onUnlockLocation}>
+                  <Lock size={13} /> Unlock exact house pin
+                </button>
+              )}
+              <a
+                className="btn btn-primary btn-sm"
+                href={externalDirectionsUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Navigation size={14} /> Open GPS Navigation
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+
+          {routeSummary && routeSummary.steps.length > 0 && (
+            <div className="stack" style={{ gap: '.45rem' }}>
+              <div className="row between">
+                <strong className="small">
+                  Turn-by-Turn Directions ({routeSummary.steps.length}{' '}
+                  {routeSummary.steps.length === 1 ? 'step' : 'steps'})
+                </strong>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowSteps((v) => !v)}
+                >
+                  {showSteps ? 'Hide steps' : 'Show steps'}
+                </button>
+              </div>
+              {showSteps && (
+                <div className="gmp-steps-list" role="list" aria-label="Turn-by-turn directions">
+                  {routeSummary.steps.map((st, idx) => (
+                    <div key={`${idx}-${st.instruction.slice(0, 18)}`} className="gmp-step-row" role="listitem">
+                      <span className="gmp-step-num">{idx + 1}</span>
+                      <span>{st.instruction}</span>
+                      <span className="gmp-step-meta">
+                        {[st.distanceText, st.durationText].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
 
   return (
     <div className="stack">
       <div className="row between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
         <div>
-          <h3 style={{ margin: 0 }}>Location & Commute in Ghana</h3>
+          <h3 style={{ margin: 0 }}>Location, Distance &amp; Directions in Ghana</h3>
           <p className="small muted" style={{ margin: '.15rem 0 0' }}>
             {isApprox
-              ? `Approximate area centred on ${[p.neighbourhood, p.city].filter(Boolean).join(', ') || 'Ghana'} — unlock your Access Pass to view the exact house pin and directions.`
-              : 'Pinned property location.'}
+              ? `Showing approximate area around ${[p.neighbourhood, p.city].filter(Boolean).join(', ') || 'Ghana'} — check distance now, or unlock your Access Pass for the exact house pin.`
+              : 'Exact house location unlocked for turn-by-turn navigation.'}
           </p>
         </div>
         {!p.entitled && onUnlockLocation ? (
@@ -814,7 +1221,7 @@ export function PropertyDetailMap({
             target="_blank"
             rel="noreferrer"
           >
-            <Navigation size={14} /> Open directions
+            <Navigation size={14} /> Open in Google Maps
             <ExternalLink size={12} />
           </a>
         )}
@@ -828,45 +1235,7 @@ export function PropertyDetailMap({
           libraries={['marker', 'routes', 'places']}
           onError={() => setMapsQuotaIssue('Google Maps could not initialize on this view.')}
         >
-          <div className="gmp-controls-row">
-            <select
-              className="input"
-              style={{ maxWidth: 280 }}
-              aria-label="Preview commute to a Ghanaian landmark"
-              value={commuteTarget?.name || ''}
-              onChange={(e) => {
-                const lm = GHANA_LANDMARKS.find((x) => x.name === e.target.value)
-                setRouteSummary(null)
-                setCommuteTarget(lm ? { name: lm.name, lat: lm.lat, lng: lm.lng } : null)
-              }}
-            >
-              <option value="">Preview commute to landmark…</option>
-              {GHANA_LANDMARKS.map((lm) => (
-                <option key={lm.id} value={lm.name}>
-                  {lm.name}
-                </option>
-              ))}
-            </select>
-            {commuteTarget && (
-              <select
-                className="input"
-                style={{ maxWidth: 160 }}
-                aria-label="Travel mode"
-                value={travelMode}
-                onChange={(e) => setTravelMode(e.target.value as any)}
-              >
-                <option value="DRIVING">Driving</option>
-                <option value="TRANSIT">Public Transit</option>
-                <option value="WALKING">Walking</option>
-              </select>
-            )}
-            {routeSummary && (
-              <span className="badge ok">
-                <Compass size={13} />
-                {routeSummary.distanceText} · {routeSummary.durationText}
-              </span>
-            )}
-          </div>
+          {renderOriginAndRouteControls(true)}
 
           <div className="gmp-map-canvas small-map">
             <GoogleMap
@@ -880,19 +1249,19 @@ export function PropertyDetailMap({
               <AdvancedMarker position={{ lat: targetLat, lng: targetLng }} title={p.title}>
                 <Pin background="#123C32" borderColor="#D4A84F" glyphColor="#D4A84F" />
               </AdvancedMarker>
-              {commuteTarget && (
+              {origin && (
                 <>
                   <AdvancedMarker
-                    position={{ lat: commuteTarget.lat, lng: commuteTarget.lng }}
-                    title={commuteTarget.name}
+                    position={{ lat: origin.lat, lng: origin.lng }}
+                    title={origin.name}
                   >
                     <Pin background="#D4A84F" borderColor="#123C32" glyphColor="#123C32" />
                   </AdvancedMarker>
                   <RoutePreview
-                    originLat={targetLat}
-                    originLng={targetLng}
-                    destLat={commuteTarget.lat}
-                    destLng={commuteTarget.lng}
+                    originLat={origin.lat}
+                    originLng={origin.lng}
+                    destLat={targetLat}
+                    destLng={targetLng}
                     travelMode={travelMode}
                     onSummary={setRouteSummary}
                   />
@@ -902,41 +1271,73 @@ export function PropertyDetailMap({
           </div>
         </APIProvider>
       ) : (
-        <div className="card flat">
-          <p className="small muted" style={{ margin: 0 }}>
-            Area: {[p.neighbourhood, p.district, p.city, p.region].filter(Boolean).join(', ')} (
-            {targetLat.toFixed(3)}, {targetLng.toFixed(3)})
-          </p>
-        </div>
+        <>
+          {renderOriginAndRouteControls(false)}
+          <div className="card flat">
+            <p className="small muted" style={{ margin: 0 }}>
+              Area: {areaName} ({targetLat.toFixed(3)}, {targetLng.toFixed(3)})
+            </p>
+          </div>
+        </>
       )}
 
       <div className="card flat stack" style={{ gap: '.75rem' }}>
-        <div className="row between">
+        <div className="row between" style={{ gap: '.6rem', flexWrap: 'wrap' }}>
           <strong style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
             <Compass size={16} color="var(--gold-2)" />
-            Nearby Transport, Markets & Essentials (Google Maps Grounded)
+            Real-Time Neighbourhood Intel (Google Maps)
           </strong>
-          <div className="row">
-            {['trotro stops & transport', 'schools & hospitals', 'markets & supermarkets'].map(
-              (topic) => (
-                <button
-                  key={topic}
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={nearbyBusy}
-                  onClick={() => void askMapsGrounding(topic)}
-                >
-                  {topic.split(' ')[0]}
-                </button>
-              )
-            )}
+          <div className="row" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
+            {[
+              { label: 'Transit & Trotro', query: 'nearest trotro stops, junctions & main roads' },
+              { label: 'Hospitals', query: 'hospitals, clinics & pharmacies nearby' },
+              { label: 'Markets & Shops', query: 'markets, supermarkets & ATMs nearby' },
+              { label: 'Schools', query: 'schools & universities nearby' },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                className={`btn btn-sm ${nearbyTopic === item.query ? 'btn-primary' : 'btn-ghost'}`}
+                disabled={nearbyBusy}
+                onClick={() => void askMapsGrounding(item.query, 'nearby')}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
         </div>
-        {nearbyBusy && <p className="small muted">Checking Google Maps places nearby…</p>}
+
+        <form
+          className="gmp-live-ask-row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const q = customAsk.trim()
+            if (!q) return
+            void askMapsGrounding(q, 'nearby')
+          }}
+        >
+          <input
+            type="text"
+            className="input"
+            placeholder={`Ask real-time info about ${p.neighbourhood || p.city || 'this area'} (e.g. traffic to Circle, ECG office, banks)…`}
+            value={customAsk}
+            onChange={(e) => setCustomAsk(e.target.value)}
+            aria-label="Ask real-time Google Maps question about this area"
+          />
+          <button
+            type="submit"
+            className="btn btn-gold btn-sm"
+            disabled={nearbyBusy || !customAsk.trim()}
+          >
+            <Send size={14} /> Check Live
+          </button>
+        </form>
+
+        {nearbyBusy && <p className="small muted" style={{ margin: 0 }}>Fetching live Google Maps data…</p>}
         {nearbyError && <div className="alert bad">{nearbyError}</div>}
         {nearbyData && (
-          <div className="stack" style={{ gap: '.6rem' }}>
-            <div className="small" style={{ whiteSpace: 'pre-line' }}>
+          <div className="stack" style={{ gap: '.65rem' }}>
+            <div className="small" style={{ whiteSpace: 'pre-line', lineHeight: 1.55 }}>
               {nearbyData.answer}
             </div>
             {nearbyData.mapSources.length > 0 && (
@@ -955,13 +1356,17 @@ export function PropertyDetailMap({
                     {src.reviewSnippets?.[0] && (
                       <span className="small muted">{src.reviewSnippets[0]}</span>
                     )}
-                    <span className="small">Open on Google Maps →</span>
+                    <span className="small">View on Google Maps →</span>
                   </a>
                 ))}
               </div>
             )}
             <span className="hint">
-              Grounded via Google Maps. Verify exact distances and conditions in person.
+              Live Google Maps intelligence
+              {nearbyData.updatedAt
+                ? ` · Updated ${new Date(nearbyData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : ''}.
+              Always confirm exact viewing landmarks with the landlord before travelling.
             </span>
           </div>
         )}

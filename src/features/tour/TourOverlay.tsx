@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Check, Compass, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Volume2, VolumeX, X } from 'lucide-react'
 import { useAccessibility } from '../../context/AccessibilityContext'
 import { useTour } from './useTour'
 
@@ -36,7 +36,19 @@ function findVisibleTarget(selector: string): HTMLElement | null {
 }
 
 export function TourOverlay() {
-  const { activeTour, activeStep, stepIndex, isOpen, nextStep, prevStep, skipTour } = useTour()
+  const {
+    activeTour,
+    activeStep,
+    stepIndex,
+    isOpen,
+    voiceMuted,
+    isSpeaking,
+    nextStep,
+    prevStep,
+    skipTour,
+    toggleVoiceMuted,
+    replayVoiceover,
+  } = useTour()
   const { reducedMotion } = useAccessibility()
   const maskId = useId().replace(/:/g, '_')
 
@@ -387,18 +399,39 @@ export function TourOverlay() {
           >
             <div className="tour-tooltip-body">
               <div className="tour-tooltip-head">
-                <span className="tour-step-pill">
-                  <Compass size={12} aria-hidden="true" />
+                <span className="tour-step-label">
                   Step {stepIndex + 1} of {totalSteps}
+                  {isSpeaking && !voiceMuted ? ' · Speaking' : ''}
                 </span>
-                <button
-                  type="button"
-                  className="tour-close-btn"
-                  onClick={skipTour}
-                  aria-label="Close tour"
-                >
-                  <X size={15} />
-                </button>
+                <div className="tour-head-actions">
+                  <button
+                    type="button"
+                    className={`tour-icon-btn${isSpeaking && !voiceMuted ? ' is-active' : ''}`}
+                    onClick={replayVoiceover}
+                    aria-label="Replay step voiceover"
+                    title="Listen again"
+                  >
+                    <RotateCcw size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`tour-icon-btn${voiceMuted ? ' is-muted' : ''}`}
+                    onClick={toggleVoiceMuted}
+                    aria-pressed={voiceMuted}
+                    aria-label={voiceMuted ? 'Unmute tour voiceover' : 'Mute tour voiceover'}
+                    title={voiceMuted ? 'Unmute voice guide' : 'Mute voice guide'}
+                  >
+                    {voiceMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="tour-close-btn"
+                    onClick={skipTour}
+                    aria-label="Close tour"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
               </div>
 
               <h3 id="tour-step-title" className="tour-title">

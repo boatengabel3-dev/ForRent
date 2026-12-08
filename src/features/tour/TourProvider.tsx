@@ -20,6 +20,7 @@ import {
   type TourRole,
   type TourStep,
 } from './tours'
+import { formatTourNarration, TourVoiceController } from './tourVoiceover'
 
 export interface TourProgressRecord {
   completed: boolean
@@ -36,6 +37,8 @@ export interface TourContextValue {
   defaultTourId: TourId | null
   checklistDismissed: boolean
   hasFinishedRoleTour: boolean
+  voiceMuted: boolean
+  isSpeaking: boolean
   startTour: (tourId?: TourId) => void
   nextStep: () => void
   prevStep: () => void
@@ -43,6 +46,8 @@ export interface TourContextValue {
   completeTour: () => void
   dismissChecklist: () => void
   resetChecklist: () => void
+  toggleVoiceMuted: () => void
+  replayVoiceover: () => void
 }
 
 export const TourContext = createContext<TourContextValue>({
@@ -53,6 +58,8 @@ export const TourContext = createContext<TourContextValue>({
   defaultTourId: null,
   checklistDismissed: false,
   hasFinishedRoleTour: false,
+  voiceMuted: false,
+  isSpeaking: false,
   startTour: () => {},
   nextStep: () => {},
   prevStep: () => {},
@@ -60,6 +67,8 @@ export const TourContext = createContext<TourContextValue>({
   completeTour: () => {},
   dismissChecklist: () => {},
   resetChecklist: () => {},
+  toggleVoiceMuted: () => {},
+  replayVoiceover: () => {},
 })
 
 const EMPTY_PROGRESS: TourProgressRecord = {
@@ -172,15 +181,40 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [hasDbRecord, setHasDbRecord] = useState(false)
   const [activeTourId, setActiveTourId] = useState<TourId | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
+  const [voiceMuted, setVoiceMuted] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      return window.localStorage.getItem('forrent_tour_voice_muted') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [isSpeaking, setIsSpeaking] = useState(false)
 
   const autoStartedForKey = useRef<string | null>(null)
   const prevFocusRef = useRef<HTMLElement | null>(null)
+  const voiceRef = useRef<TourVoiceController | null>(null)
+  if (!voiceRef.current && typeof window !== 'undefined') {
+    voiceRef.current = new TourVoiceController()
+  }
+
+  const stopVoiceover = useCallback(() => {
+    voiceRef.current?.stop()
+    setIsSpeaking(false)
+  }, [])
 
   // Reset active tour cleanly if user logs out or switches account
   useEffect(() => {
+    stopVoiceover()
     setActiveTourId(null)
     setStepIndex(0)
-  }, [profile?.id])
+  }, [profile?.id, stopVoiceover])
+
+  useEffect(() => {
+    return () => {
+      voiceRef.current?.stop()
+    }
+  }, [])
 
   // Load persisted tour progress for signed-in accounts only
   useEffect(() => {
@@ -329,6 +363,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   const completeTour = useCallback(() => {
     if (!activeTour || !profile) return
+    stopVoiceover()
     const lastId = activeTour.steps[activeTour.steps.length - 1]?.id ?? null
     if (isMainRoleTour(activeTour.id)) {
       const roleKey = profile.role
@@ -343,10 +378,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setActiveTourId(null)
     setStepIndex(0)
     restoreFocus()
-  }, [activeTour, profile, persistProgress, restoreFocus])
+  }, [activeTour, profile, persistProgress, restoreFocus, stopVoiceover])
 
   const skipTour = useCallback(() => {
     if (!activeTour || !profile) return
+    stopVoiceover()
     const curStepId = activeTour.steps[stepIndex]?.id ?? null
     if (isMainRoleTour(activeTour.id)) {
       const roleKey = profile.role
@@ -360,7 +396,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setActiveTourId(null)
     setStepIndex(0)
     restoreFocus()
-  }, [activeTour, stepIndex, profile, persistProgress, restoreFocus])
+  }, [activeTour, stepIndex, profile, persistProgress, restoreFocus, stopVoiceover])
 
   const goToStep = useCallback(
     (nextIndex: number) => {
@@ -370,6 +406,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         return
       }
       if (nextIndex < 0) return
+      stopVoiceover()
       const step = activeTour.steps[nextIndex]
       if (step.route && loc.pathname !== step.route) {
         if (typeof window !== 'undefined') window.scrollTo(0, 0)
@@ -382,7 +419,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         void persistProgress(roleKey, { last_step_id: step.id })
       }
     },
-    [activeTour, completeTour, loc.pathname, nav, profile, persistProgress],
+    [activeTour, completeTour, loc.pathname, nav, profile, persistProgress, stopVoiceover],
   )
 
   const nextStep = useCallback(() => goToStep(stepIndex + 1), [goToStep, stepIndex])
@@ -399,6 +436,61 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setProgress((prev) => ({ ...prev, checklist_dismissed: false }))
     void persistProgress(profile.role, { checklist_dismissed: false })
   }, [profile, persistProgress])
+
+  const speakStep = useCallback(
+    (step: TourStep) => {
+      const text = formatTourNarration(step.title, step.body)
+      void voiceRef.current?.speak(text, {
+        onSpeakingChange: (speaking) => setIsSpeaking(speaking),
+      })
+    },
+    [],
+  )
+
+  const toggleVoiceMuted = useCallback(() => {
+    setVoiceMuted((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem('forrent_tour_voice_muted', next ? '1' : '0')
+      } catch {
+        // ignore storage quota errors
+      }
+      if (next) {
+        stopVoiceover()
+      } else if (activeStep) {
+        speakStep(activeStep)
+      }
+      return next
+    })
+  }, [activeStep, speakStep, stopVoiceover])
+
+  const replayVoiceover = useCallback(() => {
+    if (!activeStep) return
+    if (voiceMuted) {
+      setVoiceMuted(false)
+      try {
+        window.localStorage.setItem('forrent_tour_voice_muted', '0')
+      } catch {
+        // ignore
+      }
+    }
+    speakStep(activeStep)
+  }, [activeStep, speakStep, voiceMuted])
+
+  // Speak each active step in clear English when unmuted
+  useEffect(() => {
+    if (!activeTour || !activeStep || voiceMuted) {
+      stopVoiceover()
+      return
+    }
+    const timer = window.setTimeout(() => {
+      speakStep(activeStep)
+    }, 220)
+    return () => {
+      window.clearTimeout(timer)
+      stopVoiceover()
+    }
+  }, [activeTour, activeStep, voiceMuted, speakStep, stopVoiceover])
 
   // Auto-start ONLY for newly signed-up users when signing in on safe workspace routes.
   // Existing / older users can start the tour optionally anytime from the Tour button or Getting Started checklist.
@@ -467,6 +559,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     defaultTourId,
     checklistDismissed: progress.checklist_dismissed,
     hasFinishedRoleTour: progress.completed || progress.skipped,
+    voiceMuted,
+    isSpeaking,
     startTour,
     nextStep,
     prevStep,
@@ -474,6 +568,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     completeTour,
     dismissChecklist,
     resetChecklist,
+    toggleVoiceMuted,
+    replayVoiceover,
   }
 
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>

@@ -15,13 +15,13 @@ import {
   Home,
   Languages,
   Mail,
+  MapPin,
   MessageSquare,
   Mic,
   RefreshCw,
   ScrollText,
   Settings,
   ShieldAlert,
-  Sparkles,
   UserCheck,
   Users as UsersIcon,
   Wallet,
@@ -781,7 +781,7 @@ function AiMetricsPanel() {
     <section className="card stack">
       <div className="admin-panel-head">
         <h3>
-          <Sparkles size={17} color="var(--ink-accent)" />
+          <Activity size={17} color="var(--ink-accent)" />
           AI, Voice & Ghanaian Language Activity
         </h3>
         <span className="small muted">Server-recorded usage (zero mock data)</span>
@@ -844,7 +844,7 @@ function AiMetricsPanel() {
             <Kpi label="Voice assistant" value={byFeature.voice_assistant ?? 0} icon={<Mic size={14} />} />
             <Kpi label="Translations (Live + Text)" value={translationsCount} icon={<Languages size={14} />} />
             <Kpi label="Audio transcriptions" value={byFeature.audio_transcribe ?? 0} />
-            <Kpi label="Search & Maps grounding" value={groundingCount} icon={<Sparkles size={14} />} />
+            <Kpi label="Search & Maps grounding" value={groundingCount} icon={<MapPin size={14} />} />
             <Kpi label="Avg response latency" value={`${d.avgLatencyMs ?? 0} ms`} />
           </div>
 

@@ -241,6 +241,113 @@ aiRouter.post('/twi-tts/stream', async (req, res) => {
   }
 })
 
+aiRouter.post('/tour-tts/stream', async (req, res) => {
+  const t0 = Date.now()
+  if (!checkRateLimit(req.ip || 'unknown', 60)) {
+    return res.status(429).json({ error: 'Too many tour audio requests. Please wait a moment.' })
+  }
+
+  const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+  if (!rawText) {
+    return res.status(400).json({ error: "Missing 'text' field" })
+  }
+  if (rawText.length > 1200) {
+    return res.status(400).json({ error: 'Tour narration text must be under 1200 characters.' })
+  }
+
+  const ttsAi = getTtsAiClient()
+  if (!ttsAi) {
+    return res.status(503).json({
+      error: 'Gemini TTS service is not configured on the server (missing GEMINI_API_KEY).',
+      fallback: 'browser_speech',
+    })
+  }
+
+  const caller = await getCallerFromRequest(req)
+  let clientClosed = false
+  req.on('close', () => {
+    clientClosed = true
+  })
+
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-cache, no-transform')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.flushHeaders?.()
+
+  const writeFrame = (frame: unknown) => {
+    if (!clientClosed && !res.writableEnded) {
+      res.write(`${JSON.stringify(frame)}\n`)
+    }
+  }
+
+  try {
+    const stream = await ttsAi.models.generateContentStream({
+      model: AI_MODELS.ttsFlashLite,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: rawText,
+              speechMetadata: {
+                style:
+                  'Clear, calm, articulate conversational female voice assistant similar to Alexa or Siri. Friendly warm studio diction, natural pacing, and helpful guiding intonation.',
+              },
+            } as any,
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: 'Zephyr' },
+          },
+        },
+      },
+    })
+
+    for await (const chunk of stream) {
+      if (clientClosed) break
+      const data = chunk.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
+      if (data) {
+        writeFrame({
+          type: 'audio',
+          mimeType: 'audio/l16;rate=24000',
+          data,
+        })
+      }
+    }
+
+    recordAiEvent({
+      feature: 'voice_assistant',
+      status: 'success',
+      userRole: caller?.role || 'guest',
+      language: 'en',
+      latencyMs: Date.now() - t0,
+      detail: 'tour-tts-stream',
+    })
+
+    writeFrame({ type: 'done' })
+    res.end()
+  } catch (err: any) {
+    recordAiEvent({
+      feature: 'voice_assistant',
+      status: 'error',
+      userRole: caller?.role || 'guest',
+      language: 'en',
+      latencyMs: Date.now() - t0,
+      detail: err?.message || 'tour-tts-stream failed',
+    })
+    writeFrame({
+      type: 'error',
+      message: err?.message || 'Tour voiceover stream could not complete.',
+      fallback: 'browser_speech',
+    })
+    res.end()
+  }
+})
+
 aiRouter.post('/ai/voice-search', async (req, res) => {
   const t0 = Date.now()
   if (!checkRateLimit(req.ip || 'unknown', 45)) {

@@ -18,7 +18,6 @@ import {
   Navigation,
   Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { apiJson } from '../lib/aiClient'
@@ -914,7 +913,7 @@ export function PropertyDetailMap({
       <div className="card flat stack" style={{ gap: '.75rem' }}>
         <div className="row between">
           <strong style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
-            <Sparkles size={16} color="var(--gold-2)" />
+            <Compass size={16} color="var(--gold-2)" />
             Nearby Transport, Markets & Essentials (Google Maps Grounded)
           </strong>
           <div className="row">

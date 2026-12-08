@@ -443,8 +443,6 @@ export default function Home() {
                 <div
                   className="card"
                   style={{
-                    background: 'rgba(255,255,255,.06)',
-                    border: '1px solid rgba(255,255,255,.14)',
                     color: '#fff',
                     height: '100%',
                     display: 'flex',
@@ -454,7 +452,7 @@ export default function Home() {
                 >
                   <Icon color="#E5BA58" size={24} />
                   <h3 style={{ color: '#fff', margin: '.2rem 0 0' }}>{t}</h3>
-                  <p style={{ color: 'rgba(248,245,237,.82)', margin: 0 }}>{d}</p>
+                  <p style={{ color: 'rgba(248,245,237,.84)', margin: 0 }}>{d}</p>
                 </div>
               </Stagger3DItem>
             ))}

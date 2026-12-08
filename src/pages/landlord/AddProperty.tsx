@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowDown, ArrowUp, Check, MapPin, Mic, Sparkles, Star, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, MapPin, Mic, SlidersHorizontal, Star, Trash2, Upload } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useAccessibility } from '../../context/AccessibilityContext'
@@ -256,7 +256,7 @@ export default function AddProperty() {
                   disabled={draftBusy || !voiceTranscript.trim()}
                   onClick={() => void generateDraftFromSpeech(voiceTranscript)}
                 >
-                  <Sparkles size={14} /> {draftBusy ? 'Filling form…' : 'Fill form'}
+                  <SlidersHorizontal size={14} /> {draftBusy ? 'Filling form…' : 'Fill form'}
                 </button>
               </div>
             </div>

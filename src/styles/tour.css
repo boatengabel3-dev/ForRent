@@ -21,11 +21,9 @@
 .tour-spotlight-ring {
   position: fixed;
   pointer-events: none;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 2px solid var(--gold);
-  box-shadow:
-    0 0 0 4px rgba(229, 186, 88, 0.2),
-    0 12px 32px rgba(8, 19, 15, 0.36);
+  box-shadow: 0 8px 28px rgba(8, 19, 15, 0.34);
   transition:
     top 0.28s cubic-bezier(0.16, 1, 0.3, 1),
     left 0.28s cubic-bezier(0.16, 1, 0.3, 1),
@@ -37,30 +35,26 @@
 .tour-tooltip {
   position: fixed;
   z-index: 442;
-  width: min(370px, calc(100vw - 24px));
+  width: min(376px, calc(100vw - 24px));
   pointer-events: auto;
-  border-radius: 18px;
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid rgba(229, 186, 88, 0.42);
-  box-shadow:
-    0 24px 56px rgba(8, 19, 15, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 48px rgba(8, 19, 15, 0.28);
   color: var(--ink-body);
 }
 
 [data-theme='dark'] .tour-tooltip {
-  background: linear-gradient(160deg, rgba(16, 36, 29, 0.96) 0%, rgba(10, 22, 18, 0.98) 100%);
-  border-color: rgba(229, 186, 88, 0.36);
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: var(--bg-elevated);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
 }
 
 .tour-tooltip-body {
-  padding: 1.05rem 1.15rem 1.1rem;
+  padding: 1.1rem 1.2rem 1.15rem;
   display: grid;
-  gap: 0.62rem;
+  gap: 0.65rem;
 }
 
 .tour-tooltip-head {
@@ -70,66 +64,83 @@
   gap: 0.6rem;
 }
 
-.tour-step-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.24rem 0.62rem;
-  border-radius: 999px;
-  background: rgba(229, 186, 88, 0.18);
-  color: var(--forest);
-  border: 1px solid rgba(199, 149, 50, 0.32);
+.tour-step-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
 }
 
-[data-theme='dark'] .tour-step-pill {
+[data-theme='dark'] .tour-step-label {
   color: var(--gold);
-  background: rgba(229, 186, 88, 0.14);
 }
 
+.tour-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tour-icon-btn,
 .tour-close-btn {
   width: 30px;
   height: 30px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink-soft);
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
+.tour-icon-btn:hover,
 .tour-close-btn:hover {
   background: rgba(18, 60, 50, 0.08);
   color: var(--ink-heading);
 }
 
+.tour-icon-btn.is-active {
+  color: var(--forest);
+  border-color: rgba(199, 149, 50, 0.55);
+  background: rgba(229, 186, 88, 0.14);
+}
+
+.tour-icon-btn.is-muted {
+  color: var(--ink-soft);
+  opacity: 0.72;
+}
+
+[data-theme='dark'] .tour-icon-btn:hover,
 [data-theme='dark'] .tour-close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='dark'] .tour-icon-btn.is-active {
+  color: var(--gold);
+  border-color: rgba(229, 186, 88, 0.45);
+  background: rgba(229, 186, 88, 0.12);
 }
 
 .tour-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.18rem;
+  font-size: 1.2rem;
   line-height: 1.25;
   color: var(--ink-heading);
 }
 
 .tour-desc {
   margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.5;
+  font-size: 0.94rem;
+  line-height: 1.54;
   color: var(--ink-soft);
 }
 
 .tour-progress-track {
-  height: 4px;
-  border-radius: 999px;
+  height: 3px;
+  border-radius: 2px;
   background: rgba(18, 60, 50, 0.12);
   overflow: hidden;
   margin-top: 0.15rem;
@@ -141,23 +152,23 @@
 
 .tour-progress-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--gold-2), var(--gold));
+  border-radius: 2px;
+  background: var(--gold-2);
   transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tour-confirm-exit {
   padding: 0.65rem 0.78rem;
-  border-radius: 12px;
-  background: rgba(229, 186, 88, 0.14);
-  border: 1px solid rgba(199, 149, 50, 0.36);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
   display: grid;
   gap: 0.5rem;
 }
 
 .tour-confirm-exit p {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   line-height: 1.4;
   color: var(--ink-body);
 }
@@ -180,7 +191,7 @@
   border: 0;
   background: transparent;
   padding: 0.35rem 0.2rem;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--ink-soft);
   cursor: pointer;
@@ -207,7 +218,7 @@
     bottom: 0 !important;
     width: 100vw;
     max-width: 100vw;
-    border-radius: 20px 20px 0 0;
+    border-radius: 16px 16px 0 0;
     border-bottom: 0;
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
@@ -219,25 +230,24 @@
   align-items: center;
   gap: 0.35rem;
   height: 36px;
-  padding: 0 0.68rem;
-  border-radius: 999px;
+  padding: 0 0.72rem;
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: var(--bg-surface);
   color: var(--ink-heading);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.16s ease, background 0.16s ease;
 }
 
 .tour-launcher-icon:hover {
   border-color: var(--gold-2);
-  transform: translateY(-1px);
 }
 
 [data-theme='dark'] .tour-launcher-icon {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: var(--bg-subtle);
+  border-color: rgba(255, 255, 255, 0.16);
   color: #fff;
 }
 
@@ -266,18 +276,18 @@
 
 /* Getting Started Checklist Card */
 .gs-card {
-  border-radius: 22px;
-  padding: 1.55rem 1.85rem;
-  background: var(--glass-bg);
-  border: 1px solid rgba(229, 186, 88, 0.34);
+  border-radius: 16px;
+  padding: 1.5rem 1.75rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
   box-shadow: var(--shadow-1);
   display: grid;
   gap: 1.1rem;
 }
 
 [data-theme='dark'] .gs-card {
-  background: linear-gradient(155deg, rgba(16, 40, 32, 0.78), rgba(10, 22, 18, 0.9));
-  border-color: rgba(229, 186, 88, 0.28);
+  background: var(--bg-surface);
+  border-color: var(--line);
 }
 
 .gs-head {
@@ -318,8 +328,8 @@
 
 .gs-progress-bar {
   flex: 1;
-  height: 8px;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 3px;
   background: rgba(18, 60, 50, 0.12);
   overflow: hidden;
 }
@@ -330,8 +340,8 @@
 
 .gs-progress-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--gold-2), var(--gold));
+  border-radius: 3px;
+  background: var(--gold-2);
   transition: width 0.35s ease;
 }
 
@@ -346,9 +356,9 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.95rem 1.05rem;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--bg-surface);
+  background: var(--bg-subtle);
   color: var(--ink-body);
   text-decoration: none;
   transition: border-color 0.16s ease, transform 0.16s ease;
